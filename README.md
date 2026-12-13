@@ -16,7 +16,7 @@ These pages hold no data. Everything (accounts, payments, letters, documents, si
 ## Where everything lives
 - **Database, documents, sign-ins and server functions:** Supabase project `collections-system` (ref `pdugqbanyazydlroqfoo`), Sydney region.
 - **Web pages:** this repository, published by GitHub Pages from the `main` branch.
-- **Documents library:** inside the system (Documents screen), stored in the database's private file storage.
+- **Documents library:** inside the system (Documents screen). The agreements and policies are written and stored in the database itself, and admins edit them there. Every saved version is kept permanently with a note of what changed, and none can be altered or deleted. Signed copies and certificates go in the database's private file storage.
 
 ## Signing in
 - Everyone needs a password and an authenticator app on their phone.
