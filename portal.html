@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client portal</title>
+<meta name="claude:search" content="Client portal for a debt collection agency: clients see the accounts they referred, what has been recovered, letters sent and remittances paid to them, upload documents, and send new overdue accounts by spreadsheet with row-by-row checks. Dark plum with rose highlights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2742;--ink:#f6eef8;--sub:#bfaec7;--rose:#ff8fa3;--dusk:#8f7aa8;--ok:#7fd6a8;--warn:#ffcf7a;--bad:#ff8fa3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--rose);color:#2a0e18;border-color:var(--rose);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#120a16;color:var(--ink)}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+.muted{color:var(--sub)}.small{font-size:14px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;background:#2f1f37;color:var(--sub)}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#demo{background:var(--rose);color:#2a0e18;font-size:14px;padding:6px 16px;text-align:center}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:22px;font-weight:600;margin-right:auto}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav button[aria-current=page]{border-color:var(--rose);color:var(--rose)}
+#who{font-size:14px;color:var(--sub)}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.narrow{max-width:420px;margin:40px auto}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px;white-space:pre-line}
+.okmsg{color:var(--ok);font-size:14px;min-height:20px;margin-top:8px}
+.qr{background:#fff;border-radius:12px;padding:12px;display:inline-block;margin:12px 0}
+.qr img{display:block;width:200px;height:200px}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.head h2{font-size:40px;font-weight:300}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat .n{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(20px,5.5vw,28px);font-weight:600;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.card h3{font-size:20px;margin-bottom:10px}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:500}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer} tr.click:hover td{background:#2a1a31}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px;margin:10px 0}
+.check input{width:22px;min-height:22px;margin-top:2px;flex:none}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;padding:8px 0 8px 40px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;background:#2f1f37;color:var(--rose);display:grid;place-items:center;font-size:14px;font-weight:600}
+.dlg{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:5}
+.dlg .card{width:min(640px,100%);max-height:90vh;overflow:auto}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#acc-table thead{display:none}#acc-table tr{display:grid;grid-template-columns:1fr auto;padding:10px 0;border-bottom:1px solid var(--line)}#acc-table td{border:0;padding:2px 0}#acc-table td.hide-m{display:none}}
+</style>
+<div id="demo" class="hide">Preview with made-up sample data. On the company website this signs in and shows your real accounts.</div>
+<header>
+  <h1>Client portal</h1>
+  <nav id="nav" class="hide">
+    <button data-view="accounts">Your accounts</button>
+    <button data-view="send" id="nav-send">Send us debts</button>
+    <button data-view="money">Payments to you</button>
+  </nav>
+  <span id="who"></span>
+  <button id="signout" class="hide">Sign out</button>
+</header>
+
+<main>
+<section id="v-signin" class="hide">
+  <div class="card narrow">
+    <h2 style="font-size:32px;font-weight:300">Sign in</h2>
+    <p class="muted small">For our clients. You will also need the code from the authenticator app on your phone.</p>
+    <form id="f-signin">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+      <p style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="submit">Continue</button><button type="button" id="forgot">Forgot password</button></p>
+      <div class="err" id="e-signin"></div><div class="okmsg" id="o-signin"></div>
+    </form>
+  </div>
+</section>
+
+<section id="v-setpw" class="hide">
+  <div class="card narrow">
+    <h2 style="font-size:32px;font-weight:300">Choose your password</h2>
+    <p class="muted small">At least 12 characters. A short sentence you will remember works well.</p>
+    <form id="f-setpw">
+      <label for="pw1">New password</label><input id="pw1" type="password" autocomplete="new-password" minlength="12" required>
+      <label for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" minlength="12" required>
+      <p style="margin-top:16px"><button class="go" type="submit">Save password</button></p>
+      <div class="err" id="e-setpw"></div>
+    </form>
+  </div>
+</section>
+
+<section id="v-mfa" class="hide">
+  <div class="card narrow">
+    <h2 style="font-size:32px;font-weight:300">Second step</h2>
+    <div id="mfa-enrol" class="hide">
+      <p class="small">Set up your authenticator app once. Open Google Authenticator or Microsoft Authenticator on your phone, add an account, and scan this code.</p>
+      <div class="qr"><img id="qr" alt="Code to scan with your authenticator app"></div>
+      <p class="small muted">Can't scan it? Type this key into the app instead: <code id="secret"></code></p>
+    </div>
+    <p class="small">Enter the 6-digit code your authenticator app shows now.</p>
+    <form id="f-mfa">
+      <label for="code">Code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <p style="margin-top:16px"><button class="go" type="submit">Verify</button></p>
+      <div class="err" id="e-mfa"></div>
+    </form>
+  </div>
+</section>
+
+<section id="v-accounts" class="hide">
+  <div class="head"><div><h2>Your accounts</h2><p class="muted small" id="acc-note">Every account you have sent us, what has been recovered and where each one is up to.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="acc-q" placeholder="Search name or your reference" aria-label="Search accounts" style="width:260px"><button id="acc-refresh">Refresh</button></div></div>
+  <div class="stats">
+    <div class="card stat"><div class="muted small">Accounts with us</div><div class="n" id="s-open">–</div></div>
+    <div class="card stat"><div class="muted small">Still owing</div><div class="n" id="s-owing">–</div></div>
+    <div class="card stat"><div class="muted small">Recovered so far</div><div class="n" id="s-rec">–</div></div>
+    <div class="card stat"><div class="muted small">Need something from you</div><div class="n" id="s-need">–</div></div>
+  </div>
+  <div class="card" style="overflow-x:auto"><table id="acc-table"><thead><tr><th>Customer</th><th>Your reference</th><th>Where it's up to</th><th class="r">Sent to us</th><th class="r">Recovered</th><th class="r">Still owing</th></tr></thead><tbody id="acc-rows"></tbody></table></div>
+</section>
+
+<section id="v-account" class="hide">
+  <p><button id="back">← All accounts</button></p>
+  <div class="head"><div><h2 id="a-name"></h2><p class="muted small" id="a-sub"></p></div><div id="a-flag"></div></div>
+  <div class="grid">
+    <div class="card"><h3>Summary</h3><ul class="list" id="a-sum"></ul></div>
+    <div class="card"><h3>Payments received</h3><ul class="list" id="a-pay"></ul></div>
+    <div class="card"><h3>Letters we have sent</h3><ul class="list" id="a-let"></ul></div>
+    <div class="card"><h3>Documents</h3><ul class="list" id="a-doc"></ul>
+      <form id="f-doc" style="margin-top:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+          <div style="flex:1 1 160px"><label for="doc-k">What it is</label><select id="doc-k"><option value="contract">Signed contract</option><option value="terms">Terms of sale</option><option value="statement">Account statement</option><option value="proof_of_supply">Proof of delivery</option><option value="payment_history">Payment history</option><option value="correspondence">Letters or emails</option><option value="other">Other</option></select></div>
+          <div style="flex:2 1 220px"><label for="doc-f">File (PDF or photo, up to 20 MB)</label><input id="doc-f" type="file" accept="application/pdf,image/jpeg,image/png" required></div>
+        </div>
+        <p><button class="go" type="submit">Upload</button></p>
+        <div class="err" id="e-doc"></div><div class="okmsg" id="o-doc"></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="v-send" class="hide">
+  <div class="head"><div><h2>Send us debts</h2><p class="muted small">Load a spreadsheet of overdue accounts. We check every row before anything is sent, and tell you exactly what to fix.</p></div></div>
+  <div class="grid">
+    <div class="card">
+      <h3>1. Your spreadsheet</h3>
+      <ol class="steps small">
+        <li>Download the template and fill in one row per customer. Keep the column names as they are.</li>
+        <li>Dates as DD/MM/YYYY. Amounts in dollars, like 1250.00. Yes or No for the yes/no columns.</li>
+        <li>Save it as Excel (.xlsx) or CSV and load it below.</li>
+      </ol>
+      <p><button id="tpl">Download the template</button></p>
+      <label for="up">Your file</label><input id="up" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <p><button class="go" id="check">Check the file</button></p>
+      <div class="err" id="e-up"></div><div class="okmsg" id="o-up"></div>
+    </div>
+    <div class="card">
+      <h3>What each column means</h3>
+      <ul class="list small" id="cols"></ul>
+    </div>
+  </div>
+  <div class="card hide" id="probs" style="margin-top:16px"><h3 id="probs-h"></h3><div style="overflow-x:auto"><table><thead><tr><th>Row</th><th>Your reference</th><th>Customer</th><th>What to fix</th></tr></thead><tbody id="probs-rows"></tbody></table></div></div>
+  <div class="card hide" id="confirm" style="margin-top:16px">
+    <h3>2. Confirm and send</h3>
+    <p class="small muted" id="conf-note"></p>
+    <form id="f-send"><div id="conf-list"></div>
+      <p><button class="go" type="submit">Send these accounts</button></p>
+      <div class="err" id="e-send"></div>
+    </form>
+  </div>
+  <div class="card hide" id="results" style="margin-top:16px"><h3>Sent</h3><p class="small" id="res-note"></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Row</th><th>Status</th><th>Still needed from you</th></tr></thead><tbody id="res-rows"></tbody></table></div></div>
+</section>
+
+<section id="v-money" class="hide">
+  <div class="head"><div><h2>Payments to you</h2><p class="muted small">What we have collected, our commission and GST, and what we have paid you.</p></div></div>
+  <div class="grid">
+    <div class="card" style="grid-column:1/-1;overflow-x:auto"><h3>Remittances</h3><table><thead><tr><th>Period to</th><th class="r">Collected</th><th class="r">Commission</th><th class="r">GST</th><th class="r">Other charges</th><th class="r">Paid to you</th><th>Status</th></tr></thead><tbody id="rem-rows"></tbody></table></div>
+    <div class="card" style="grid-column:1/-1;overflow-x:auto"><h3>Other charges</h3><table><thead><tr><th>Date</th><th>What for</th><th class="r">Amount</th><th class="r">GST</th></tr></thead><tbody id="chg-rows"></tbody></table></div>
+  </div>
+</section>
+
+<div class="dlg hide" id="dlg"><div class="card" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
+  <h3 id="dlg-h"></h3><div id="dlg-body"></div><p style="margin-top:16px"><button id="dlg-x">Close</button></p>
+</div></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SUPABASE_URL = 'https://pdugqbanyazydlroqfoo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_gWLn14sco1jSU6C3tRNV_w_ameAD3FR';
+const DEMO = location.protocol === 'file:' || /claude/i.test(location.hostname) || !window.supabase;
+const SHEETJS = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = (c, cur) => (c < 0 ? '-' : '') + '$' + (Math.abs(c || 0) / 100).toLocaleString('en-NZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + (cur ? ' ' + cur : '');
+const day = t => t ? new Date(String(t).length === 10 ? t + 'T12:00:00' : t).toLocaleDateString('en-NZ', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+const errText = e => (e && (e.message || e.error_description)) || String(e);
+const STATUS = {referred: ['Being checked', ''], needs_info: ['We need something from you', 'warn'], accepted: ['Accepted, collection starting', 'ok'], active: ['Being collected', 'ok'],
+  arrangement: ['Paying by arrangement', 'ok'], disputed: ['Disputed: on hold', 'bad'], hardship: ['Hardship request: on hold', 'warn'], paid: ['Paid in full', 'ok'], closed: ['Closed', ''], withdrawn: ['Withdrawn', '']};
+const DOCK = {contract: 'Signed contract', terms: 'Terms of sale', statement: 'Account statement', proof_of_supply: 'Proof of delivery', payment_history: 'Payment history', correspondence: 'Letters or emails', other: 'Other'};
+const CHARGE = {retainer: 'Retainer', trace_fee: 'Address found by a trace', field_visit: 'Home visit', default_listing: 'Default listing', demand_letter: 'Demand letter', statutory_demand: 'Statutory demand', loading_fee: 'Account loading fee'};
+const CONFIRM = [
+  ['owed', 'Each customer owes the amount shown, and it has not already been paid, settled or written off with them.'],
+  ['amount_correct', 'The amounts are correct and include no interest, fees or charges that the customer\'s contract does not allow.'],
+  ['dispute_disclosed', 'Every account the customer has disputed, or asked for hardship help on, is marked Yes in those columns.'],
+  ['within_limitation', 'None of these debts is past the legal time limit for recovering it.'],
+  ['not_insolvent_or_deceased', 'As far as we know, none of these customers is bankrupt, in an insolvency procedure, or has died.'],
+  ['authority', 'These debts are ours, and we authorise you to collect them for us under our collection agreement.'],
+  ['costs_allowed', 'Where collection costs will be added, the customer\'s signed terms allow it (the terms version is given in the file).'],
+  ['privacy_allows', 'Our privacy statement told these customers that their details may be passed to a debt collector.'],
+  ['consumer_credit_declared', 'Whether these are consumer credit contracts is shown correctly on our client record with you.'],
+  ['true_copies', 'Any documents we upload are true copies of the originals.']];
+const COLS = [
+  ['Client Reference', 'Your account number for this customer. Required.'],
+  ['Full Name', 'As on their contract. Required.'],
+  ['Date of Birth', 'DD/MM/YYYY. Helps us find the right person.'],
+  ['Address', 'Last known postal address.'], ['Phone', 'Last known mobile or phone.'], ['Email', 'Last known email.'],
+  ['State', 'Australian accounts only: QLD, NSW, VIC, WA, SA, TAS, ACT or NT.'],
+  ['Amount Owed', 'The whole balance the customer owes you now. Required.'],
+  ['Overdue Amount', 'How much was overdue (missed payments) when you sent it to us.'],
+  ['Due Date', 'When the money first became overdue, DD/MM/YYYY. Required.'],
+  ['Last Payment Date', 'When they last paid anything, DD/MM/YYYY.'],
+  ['Goods Supplied', 'Yes if the goods or services were delivered. Required.'],
+  ['Disputed', 'Yes if the customer disputes the debt.'], ['Hardship', 'Yes if the customer has asked for hardship help.'],
+  ['Terms Label', 'Which version of your terms they signed, for example v1.6. Needed if you have more than one.']];
+
+/* ---------- data ---------- */
+let sb = null;
+const live = {
+  async signIn(email, password) { const {error} = await sb.auth.signInWithPassword({email, password}); if (error) throw error; },
+  async signOut() { await sb.auth.signOut(); },
+  async session() { const {data} = await sb.auth.getSession(); return data.session; },
+  async linkSignIn(token_hash, type) { const {error} = await sb.auth.verifyOtp({token_hash, type}); if (error) throw error; },
+  async setPw(pw) { const {error} = await sb.auth.updateUser({password: pw}); if (error) throw error; },
+  async mfaState() {
+    const {data: aal} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    const {data: f} = await sb.auth.mfa.listFactors();
+    return {done: aal.currentLevel === 'aal2', factor: (f.totp || []).find(x => x.status === 'verified')};
+  },
+  async enrol() {
+    const {data: f} = await sb.auth.mfa.listFactors();
+    for (const x of (f.all || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({factorId: x.id});
+    const {data, error} = await sb.auth.mfa.enroll({factorType: 'totp', friendlyName: 'Authenticator ' + Date.now()});
+    if (error) throw error; return {id: data.id, qr: data.totp.qr_code, secret: data.totp.secret};
+  },
+  async verify(factorId, code) { const {error} = await sb.auth.mfa.challengeAndVerify({factorId, code}); if (error) throw error; },
+  async me() {
+    const {data, error} = await sb.rpc('my_access'); if (error) throw error; const r = data[0] || {};
+    const {data: u} = await sb.auth.getUser();
+    const {data: cu} = await sb.from('client_users').select('full_name,can_instruct').eq('user_id', u.user.id).maybeSingle();
+    const {data: c} = r.client_id ? await sb.from('clients').select('name,country').eq('id', r.client_id).single() : {data: null};
+    return {...r, email: u.user.email, user: cu, client: c};
+  },
+  async accounts() {
+    const {data: d, error} = await sb.from('debts').select('id,client_reference,status,principal_cents,costs_cents,jurisdiction,referred_at,created_at,disputed,hardship,people(full_name)').order('created_at', {ascending: false}).limit(5000);
+    if (error) throw error;
+    const {data: p, error: e2} = await sb.from('payments').select('debt_id,amount_cents').limit(50000); if (e2) throw e2;
+    const {data: ir} = await sb.from('intake_results').select('debt_id,passed').eq('passed', false).limit(50000);
+    return {debts: d, payments: p, needs: ir || []};
+  },
+  async account(id) {
+    const {data: d, error} = await sb.from('debts').select('*, people(full_name)').eq('id', id).single(); if (error) throw error;
+    const [p, l, doc, ir] = await Promise.all([
+      sb.from('payments').select('amount_cents,received_on,kind,received_by').eq('debt_id', id).order('received_on', {ascending: false}),
+      sb.from('letters').select('subject,status,sent_on').eq('debt_id', id).neq('status', 'prepared').order('sent_on', {ascending: false}),
+      sb.from('debt_documents').select('kind,file_name,uploaded_at').eq('debt_id', id).order('uploaded_at', {ascending: false}),
+      sb.from('intake_results').select('check_code,passed,message').eq('debt_id', id).eq('passed', false)]);
+    return {debt: d, payments: p.data || [], letters: l.data || [], docs: doc.data || [], needs: ir.data || []};
+  },
+  async upload(clientId, debtId, kind, file) {
+    const safe = file.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
+    const path = `${clientId}/${debtId}/${Date.now()}-${safe}`;
+    const {error} = await sb.storage.from('debt-documents').upload(path, file, {contentType: file.type, upsert: false}); if (error) throw error;
+    const {data, error: e2} = await sb.rpc('portal_add_document', {p_debt: debtId, p_kind: kind, p_storage_path: path, p_file_name: file.name}); if (e2) throw e2;
+    return data;
+  },
+  async newBatch() { const {data, error} = await sb.rpc('portal_new_batch'); if (error) throw error; return data; },
+  async stage(batch, rows) { const {data, error} = await sb.rpc('portal_stage_rows', {p_batch: batch, p_rows: rows}); if (error) throw error; return data; },
+  async submit(batch, conf) { const {data, error} = await sb.rpc('portal_submit_batch', {p_batch: batch, p_confirmations: conf}); if (error) throw error; return data; },
+  async money() {
+    const [r, c] = await Promise.all([sb.from('remittances').select('*').order('period_end', {ascending: false}).limit(500), sb.from('client_charges').select('*').order('created_at', {ascending: false}).limit(1000)]);
+    if (r.error) throw r.error; if (c.error) throw c.error; return {rem: r.data, chg: c.data};
+  }
+};
+
+const demo = (() => {
+  const ago = d => { const t = new Date(); t.setDate(t.getDate() - d); return t.toISOString().slice(0, 10); };
+  const debts = [
+    {id: 'd1', client_reference: 'SIM-10422', status: 'active', principal_cents: 412000, costs_cents: 82400, people: {full_name: 'Tama Rewiti'}, created_at: ago(12)},
+    {id: 'd2', client_reference: 'SIM-10388', status: 'arrangement', principal_cents: 538000, costs_cents: 107600, people: {full_name: 'Grace Fonoti'}, created_at: ago(20)},
+    {id: 'd3', client_reference: 'SIM-10501', status: 'needs_info', principal_cents: 290000, costs_cents: 58000, people: {full_name: 'Priya Naidu'}, created_at: ago(1)},
+    {id: 'd4', client_reference: 'SIM-10377', status: 'paid', principal_cents: 121000, costs_cents: 24200, people: {full_name: 'Sione Taufa'}, created_at: ago(60)}];
+  const payments = [{debt_id: 'd2', amount_cents: 12000, received_on: ago(7), kind: 'payment'}, {debt_id: 'd2', amount_cents: 12000, received_on: ago(14), kind: 'payment'}, {debt_id: 'd4', amount_cents: 145200, received_on: ago(30), kind: 'payment'}];
+  const needs = [{debt_id: 'd3', check_code: 'documents_given', passed: false, message: 'Upload the signed contract'}];
+  const docs = [{debt_id: 'd1', kind: 'contract', file_name: 'Rewiti contract.pdf', uploaded_at: ago(12)}];
+  const wait = v => new Promise(r => setTimeout(() => r(v), 100));
+  return {
+    async signIn() {}, async signOut() {}, async session() { return {}; }, async linkSignIn() {}, async setPw() {},
+    async mfaState() { return {done: true}; },
+    async me() { return {client_id: 'c1', second_step_done: true, email: 'accounts@example.co.nz', user: {full_name: 'Sample Client', can_instruct: true}, client: {name: 'Simtec NZ', country: 'NZ'}}; },
+    async accounts() { return wait({debts, payments, needs}); },
+    async account(id) { return wait({debt: debts.find(d => d.id === id), payments: payments.filter(p => p.debt_id === id), letters: id === 'd1' ? [{subject: 'Your overdue account', status: 'sent', sent_on: ago(11)}] : [], docs: docs.filter(d => d.debt_id === id), needs: needs.filter(n => n.debt_id === id)}); },
+    async upload(c, id, kind, f) { docs.unshift({debt_id: id, kind, file_name: f.name, uploaded_at: ago(0)}); return []; },
+    async newBatch() { return 'b1'; },
+    async stage(b, rows) { return wait(rows.map((r, i) => { const p = []; if (!r['Client Reference']) p.push('Your account reference is missing'); if (!r['Full Name']) p.push('The customer\'s full name is missing'); if (!(parseFloat(String(r['Amount Owed']).replace(/[$,]/g, '')) > 0)) p.push('Amount owed must be more than zero'); return {row_no: i + 1, ok: !p.length, problems: p}; })); },
+    async submit(b, conf, rows) { return wait((rows || []).map((r, i) => ({row_no: i + 1, debt_id: 'n' + i, status: 'accepted', still_needed: []}))); },
+    async money() { return wait({rem: [{period_end: ago(3), currency: 'NZD', collected_cents: 169200, commission_cents: 28200, gst_cents: 4230, charges_cents: 4500, paid_cents: 136770, status: 'paid', paid_on: ago(1)}], chg: [{created_at: ago(9), kind: 'trace_fee', amount_cents: 4500, gst_cents: 675}]}); }
+  };
+})();
+
+const api = DEMO ? demo : live;
+if (!DEMO) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ---------- views ---------- */
+const VIEWS = ['signin', 'setpw', 'mfa', 'accounts', 'account', 'send', 'money'];
+let ME = null, mfaFactor = null, ACC = null;
+function show(v) {
+  VIEWS.forEach(x => $('v-' + x).classList.toggle('hide', x !== v));
+  document.querySelectorAll('#nav button').forEach(b => b.dataset.view === v || (v === 'account' && b.dataset.view === 'accounts') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  window.scrollTo(0, 0);
+}
+function dialog(title, html) { $('dlg-h').textContent = title; $('dlg-body').innerHTML = html; $('dlg').classList.remove('hide'); $('dlg-x').focus(); }
+$('dlg-x').addEventListener('click', () => $('dlg').classList.add('hide'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('dlg').classList.add('hide'); });
+
+async function start() {
+  $('demo').classList.toggle('hide', !DEMO);
+  try {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (!DEMO && h.get('setup')) {
+      history.replaceState(null, '', location.pathname);
+      try { await api.linkSignIn(h.get('setup'), h.get('type') === 'magiclink' ? 'magiclink' : 'invite'); return show('setpw'); }
+      catch (x) { $('e-signin').textContent = 'That link did not work: ' + errText(x) + '. Links last an hour and work once; ask us for a new one.'; return show('signin'); }
+    }
+    if (!await api.session()) return show('signin');
+    const m = await api.mfaState();
+    if (!m.done) return askMfa(m.factor);
+    ME = await api.me();
+    if (!ME.client_id) {
+      await api.signOut();
+      $('e-signin').textContent = ME.is_staff_account ? 'This is a staff account. Use the staff screens instead.' : 'This account has no client access. Contact us if you think it should.';
+      return show('signin');
+    }
+    $('who').textContent = (ME.client?.name || '') + ' · ' + ME.email;
+    $('nav').classList.remove('hide'); $('signout').classList.remove('hide');
+    $('nav-send').classList.toggle('hide', !ME.user?.can_instruct);
+    openAccounts();
+  } catch (e) { $('e-signin').textContent = errText(e); show('signin'); }
+}
+async function askMfa(factor) {
+  $('e-mfa').textContent = ''; $('code').value = '';
+  if (factor) { mfaFactor = factor.id; $('mfa-enrol').classList.add('hide'); }
+  else { const f = await api.enrol(); mfaFactor = f.id; $('qr').src = f.qr; $('secret').textContent = f.secret; $('mfa-enrol').classList.remove('hide'); }
+  show('mfa'); $('code').focus();
+}
+$('f-signin').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-signin').textContent = '';
+  try { await api.signIn($('email').value.trim(), $('pw').value); $('pw').value = ''; start(); }
+  catch (x) { $('e-signin').textContent = 'Sign-in failed: ' + errText(x); }
+});
+$('forgot').addEventListener('click', () => { $('o-signin').textContent = 'Contact us and we will send you a new sign-in link. It lets you choose a new password; you will still need your authenticator code.'; });
+$('f-setpw').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-setpw').textContent = '';
+  const a = $('pw1').value, b = $('pw2').value;
+  if (a.length < 12) { $('e-setpw').textContent = 'Use at least 12 characters.'; return; }
+  if (a !== b) { $('e-setpw').textContent = 'The two passwords are different.'; return; }
+  try { await api.setPw(a); $('pw1').value = $('pw2').value = ''; start(); } catch (x) { $('e-setpw').textContent = 'Not saved: ' + errText(x); }
+});
+$('f-mfa').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-mfa').textContent = '';
+  try { await api.verify(mfaFactor, $('code').value.trim()); start(); }
+  catch (x) { $('e-mfa').textContent = 'That code did not work. Check the time on your phone is set automatically, and try the newest code.'; }
+});
+$('signout').addEventListener('click', async () => { await api.signOut(); location.reload(); });
+document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => ({accounts: openAccounts, send: openSend, money: openMoney})[b.dataset.view]()));
+
+/* ---------- accounts ---------- */
+const cur = () => ME?.client?.country === 'AU' ? 'AUD' : 'NZD';
+async function openAccounts() {
+  show('accounts'); $('acc-rows').innerHTML = '<tr><td colspan="6" class="muted">Loading…</td></tr>';
+  try {
+    const {debts, payments, needs} = await api.accounts();
+    const paid = {}; payments.forEach(p => paid[p.debt_id] = (paid[p.debt_id] || 0) + p.amount_cents);
+    const need = new Set(needs.map(n => n.debt_id));
+    ACC = debts.map(d => ({...d, paid: paid[d.id] || 0, owing: d.principal_cents + d.costs_cents - (paid[d.id] || 0), need: d.status === 'needs_info' || need.has(d.id)}));
+    const open = ACC.filter(d => !['closed', 'paid', 'withdrawn'].includes(d.status));
+    $('s-open').textContent = open.length;
+    $('s-owing').textContent = money(open.reduce((s, d) => s + Math.max(d.owing, 0), 0));
+    $('s-rec').textContent = money(ACC.reduce((s, d) => s + d.paid, 0));
+    $('s-need').textContent = ACC.filter(d => d.need).length;
+    drawAccounts();
+  } catch (e) { $('acc-rows').innerHTML = `<tr><td colspan="6">${esc(errText(e))}</td></tr>`; }
+}
+function drawAccounts() {
+  const q = $('acc-q').value.trim().toLowerCase();
+  const rows = ACC.filter(d => !q || (d.people?.full_name || '').toLowerCase().includes(q) || (d.client_reference || '').toLowerCase().includes(q));
+  $('acc-rows').innerHTML = rows.map(d => { const [t, k] = d.need ? STATUS.needs_info : (STATUS[d.status] || [d.status, '']);
+    return `<tr class="click" data-id="${esc(d.id)}" tabindex="0"><td><b>${esc(d.people?.full_name)}</b></td><td>${esc(d.client_reference)}</td><td><span class="pill ${k}">${esc(t)}</span></td>
+    <td class="r hide-m">${money(d.principal_cents + d.costs_cents)}</td><td class="r hide-m">${money(d.paid)}</td><td class="r">${money(Math.max(d.owing, 0))}</td></tr>`; }).join('')
+    || `<tr><td colspan="6" class="muted">${ACC.length ? 'No match.' : 'No accounts yet. Use "Send us debts" to load your first file.'}</td></tr>`;
+  $('acc-rows').querySelectorAll('tr[data-id]').forEach(r => { const go = () => openAccount(r.dataset.id); r.addEventListener('click', go); r.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
+}
+$('acc-q').addEventListener('input', () => ACC && drawAccounts());
+$('acc-refresh').addEventListener('click', openAccounts);
+
+let A = null;
+async function openAccount(id) {
+  show('account'); $('a-name').textContent = 'Loading…';
+  try { A = await api.account(id); drawAccount(); } catch (e) { $('a-name').textContent = errText(e); }
+}
+function drawAccount() {
+  const d = A.debt, paid = A.payments.reduce((s, p) => s + p.amount_cents, 0), c = cur();
+  const [t, k] = A.needs.length ? STATUS.needs_info : (STATUS[d.status] || [d.status, '']);
+  $('a-name').textContent = d.people?.full_name || '';
+  $('a-sub').textContent = 'Your reference ' + (d.client_reference || '–') + (d.referred_at || d.created_at ? ' · sent to us ' + day((d.referred_at || d.created_at).slice(0, 10)) : '');
+  $('a-flag').innerHTML = `<span class="pill ${k}">${esc(t)}</span>`;
+  $('a-sum').innerHTML = [['Amount you sent us', money(d.principal_cents, c)], d.costs_cents ? ['Collection costs added (paid by the customer)', money(d.costs_cents, c)] : null,
+    ['Recovered', money(paid, c)], ['Still owing', money(Math.max(d.principal_cents + d.costs_cents - paid, 0), c)]].filter(Boolean)
+    .map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')
+    + A.needs.map(n => `<li><span class="pill warn">Needed</span><span style="flex:1">${esc(n.message)}</span></li>`).join('');
+  $('a-pay').innerHTML = A.payments.map(p => `<li><span>${esc(day(p.received_on))}${p.kind === 'reversal' ? ' (reversed)' : ''}${p.received_by === 'client' ? ' (paid to you)' : ''}</span><b>${money(p.amount_cents, c)}</b></li>`).join('') || '<li class="muted">None yet.</li>';
+  $('a-let').innerHTML = A.letters.map(l => `<li><span>${esc(l.subject)}</span><span class="muted small">${esc(l.status === 'returned' ? 'came back' : 'posted')} ${esc(day(l.sent_on))}</span></li>`).join('') || '<li class="muted">None yet.</li>';
+  $('a-doc').innerHTML = A.docs.map(x => `<li><span>${esc(DOCK[x.kind] || x.kind)}<br><span class="muted small">${esc(x.file_name)}</span></span><span class="muted small">${esc(day(String(x.uploaded_at).slice(0, 10)))}</span></li>`).join('') || '<li class="muted">None yet.</li>';
+  $('e-doc').textContent = $('o-doc').textContent = '';
+}
+$('back').addEventListener('click', openAccounts);
+$('f-doc').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-doc').textContent = $('o-doc').textContent = '';
+  const f = $('doc-f').files[0];
+  if (!f) return;
+  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(f.type)) { $('e-doc').textContent = 'Only PDF, JPG or PNG files.'; return; }
+  if (f.size > 20 * 1024 * 1024) { $('e-doc').textContent = 'That file is over 20 MB. Save it smaller and try again.'; return; }
+  try {
+    const checks = await api.upload(ME.client_id, A.debt.id, $('doc-k').value, f) || [];
+    const bad = checks.filter(c => !c.passed);
+    $('doc-f').value = ''; A = await api.account(A.debt.id); drawAccount();
+    $('o-doc').textContent = 'Uploaded.' + (bad.length ? '' : ' Nothing else is needed for this account.');
+    if (bad.length) $('e-doc').textContent = 'Still needed: ' + bad.map(b => b.message).join('; ');
+  } catch (x) { $('e-doc').textContent = 'Not uploaded: ' + errText(x); }
+});
+
+/* ---------- send debts ---------- */
+let BATCH = null, ROWS = null;
+function openSend() {
+  show('send');
+  $('cols').innerHTML = COLS.filter(([n]) => n !== 'State' || ME?.client?.country === 'AU').map(([n, t]) => `<li><span><b>${esc(n)}</b><br><span class="muted">${esc(t)}</span></span></li>`).join('');
+  $('conf-list').innerHTML = CONFIRM.map(([k, t]) => `<label class="check"><input type="checkbox" data-conf="${k}"> <span>${esc(t)}</span></label>`).join('');
+}
+$('tpl').addEventListener('click', () => {
+  const cols = COLS.map(c => c[0]).filter(n => n !== 'State' || ME?.client?.country === 'AU');
+  const blob = new Blob(['﻿' + cols.join(',') + '\r\n'], {type: 'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'accounts-to-send.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+function parseCSV(text) {
+  const out = []; let row = [], f = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; }
+    else f += ch;
+  }
+  if (f !== '' || row.length) { row.push(f); out.push(row); }
+  const [head, ...body] = out.filter(r => r.some(c => c.trim() !== ''));
+  if (!head) return [];
+  return body.map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? '').trim()])));
+}
+function loadScript(src) { return new Promise((ok, no) => { if (window.XLSX) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Could not load the Excel reader. Save the file as CSV and try again.')); document.head.appendChild(s); }); }
+async function readFile(f) {
+  if (/\.csv$/i.test(f.name)) return parseCSV(await f.text());
+  if (/\.xlsx$/i.test(f.name)) {
+    await loadScript(SHEETJS);
+    const wb = XLSX.read(await f.arrayBuffer(), {cellDates: true});
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    return XLSX.utils.sheet_to_json(ws, {raw: false, defval: '', dateNF: 'dd"/"mm"/"yyyy'}).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [String(k).trim(), String(v).trim()])))
+      .filter(r => Object.values(r).some(v => v !== ''));
+  }
+  throw new Error('Choose an Excel (.xlsx) or CSV file.');
+}
+$('check').addEventListener('click', async () => {
+  $('e-up').textContent = $('o-up').textContent = ''; ['probs', 'confirm', 'results'].forEach(id => $(id).classList.add('hide'));
+  const f = $('up').files[0];
+  if (!f) { $('e-up').textContent = 'Choose your file first.'; return; }
+  if (f.size > 10 * 1024 * 1024) { $('e-up').textContent = 'That file is over 10 MB. Split it into smaller files.'; return; }
+  try {
+    ROWS = await readFile(f);
+    if (!ROWS.length) throw new Error('The file has no rows under the column names.');
+    if (ROWS.length > 5000) throw new Error('Up to 5,000 rows per file. Split it into smaller files.');
+    $('o-up').textContent = `Checking ${ROWS.length} row(s)…`;
+    BATCH = await api.newBatch();
+    const res = await api.stage(BATCH, ROWS);
+    const bad = res.filter(r => !r.ok);
+    $('o-up').textContent = '';
+    if (bad.length) {
+      $('probs-h').textContent = `${bad.length} of ${res.length} row(s) need fixing. Nothing has been sent. Fix these in your file and check it again.`;
+      $('probs-rows').innerHTML = bad.map(r => { const src = ROWS[r.row_no - 1] || {};
+        return `<tr><td>${r.row_no + 1}</td><td>${esc(src['Client Reference'])}</td><td>${esc(src['Full Name'])}</td><td>${(r.problems || []).map(esc).join('<br>')}</td></tr>`; }).join('');
+      $('probs').classList.remove('hide');
+    } else {
+      $('o-up').textContent = `All ${res.length} row(s) are complete.`;
+      $('conf-note').textContent = `Tick each statement to confirm it is true for all ${res.length} account(s), then send. We rely on these when we contact your customers.`;
+      $('conf-list').querySelectorAll('input').forEach(i => i.checked = false);
+      $('confirm').classList.remove('hide'); $('confirm').scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+  } catch (x) { $('o-up').textContent = ''; $('e-up').textContent = errText(x); }
+});
+$('f-send').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-send').textContent = '';
+  const conf = {}; let all = true;
+  $('conf-list').querySelectorAll('input').forEach(i => { conf[i.dataset.conf] = i.checked; if (!i.checked) all = false; });
+  if (!all) { $('e-send').textContent = 'Tick every statement. If one is not true for some accounts, take those rows out of the file first.'; return; }
+  try {
+    const res = await api.submit(BATCH, conf, ROWS);
+    $('confirm').classList.add('hide');
+    const ok = res.filter(r => !(r.still_needed || []).length).length;
+    $('res-note').textContent = `${res.length} account(s) received. ${ok} accepted and ready to collect` + (res.length - ok ? `; ${res.length - ok} need something more from you (shown below, and on "Your accounts").` : '.');
+    $('res-rows').innerHTML = res.map(r => { const [t, k] = (r.still_needed || []).length ? STATUS.needs_info : (STATUS[r.status] || [r.status, '']);
+      return `<tr><td>${r.row_no + 1}</td><td><span class="pill ${k}">${esc(t)}</span></td><td>${(r.still_needed || []).map(esc).join('<br>') || '–'}</td></tr>`; }).join('');
+    $('results').classList.remove('hide'); $('up').value = ''; BATCH = ROWS = null;
+  } catch (x) { $('e-send').textContent = errText(x); }
+});
+
+/* ---------- money ---------- */
+async function openMoney() {
+  show('money'); $('rem-rows').innerHTML = '<tr><td colspan="7" class="muted">Loading…</td></tr>';
+  try {
+    const {rem, chg} = await api.money();
+    $('rem-rows').innerHTML = rem.map(r => `<tr><td>${esc(day(r.period_end))}</td><td class="r">${money(r.collected_cents)}</td><td class="r">${money(r.commission_cents)}</td><td class="r">${money(r.gst_cents)}</td>
+      <td class="r">${money((r.charges_cents || 0) + (r.charges_gst_cents || 0))}</td><td class="r"><b>${money(r.paid_cents)}</b></td><td><span class="pill ${r.status === 'paid' ? 'ok' : ''}">${esc(r.status === 'paid' ? 'Paid ' + day(r.paid_on) : r.status)}</span></td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">None yet. Remittances appear here once we have collected money for you.</td></tr>';
+    $('chg-rows').innerHTML = chg.map(c => `<tr><td>${esc(day(String(c.created_at).slice(0, 10)))}</td><td>${esc(CHARGE[c.kind] || c.kind)}</td><td class="r">${money(c.amount_cents)}</td><td class="r">${money(c.gst_cents)}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="muted">None.</td></tr>';
+  } catch (e) { $('rem-rows').innerHTML = `<tr><td colspan="7">${esc(errText(e))}</td></tr>`; }
+}
+
+start();
+}
+</script>
+</body>
+</html>

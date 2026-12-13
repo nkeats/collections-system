@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections staff</title>
+<meta name="claude:search" content="Staff screens for a debt collection agency: a call queue of debtors who can lawfully be contacted now, a debtor file with contact history, letters and payments, and a trace queue for finding people and checking insolvency registers. Dark plum work console with rose highlights. Also called a collections workbench or collector desktop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2742;--ink:#f6eef8;--sub:#bfaec7;--rose:#ff8fa3;--dusk:#8f7aa8;--ok:#7fd6a8;--warn:#ffcf7a;--bad:#ff8fa3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--rose);color:#2a0e18;border-color:var(--rose);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#120a16;color:var(--ink)}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+.muted{color:var(--sub)}.small{font-size:14px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;background:#2f1f37;color:var(--sub)}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#demo{background:var(--rose);color:#2a0e18;font-size:14px;padding:6px 16px;text-align:center}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:22px;font-weight:600;margin-right:auto}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav button[aria-current=page]{border-color:var(--rose);color:var(--rose)}
+#who{font-size:14px;color:var(--sub)}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+</style>
+<div id="demo" class="hide">Preview with made-up sample data. On the company website this signs in and uses the real database.</div>
+<header>
+  <h1>Collections</h1>
+  <nav id="nav" class="hide">
+    <button data-view="queue">Call queue</button>
+    <button data-view="traces">Trace queue</button>
+    <button data-view="find">Find a debtor</button>
+    <button data-view="admin" id="nav-admin" class="hide">Admin</button>
+  </nav>
+  <span id="who"></span>
+  <button id="signout" class="hide">Sign out</button>
+</header>
+
+<main>
+<style>
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.narrow{max-width:420px;margin:40px auto}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
+.okmsg{color:var(--ok);font-size:14px;min-height:20px;margin-top:8px}
+.qr{background:#fff;border-radius:12px;padding:12px;display:inline-block;margin:12px 0}
+.qr img{display:block;width:200px;height:200px}
+</style>
+<section id="v-signin" class="hide">
+  <div class="card narrow">
+    <h2 style="font-size:32px;font-weight:300">Sign in</h2>
+    <p class="muted small">Staff only. You will also need the code from the authenticator app on your phone.</p>
+    <form id="f-signin">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+      <p style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="submit">Continue</button><button type="button" id="forgot">Forgot password</button></p>
+      <div class="err" id="e-signin"></div><div class="okmsg" id="o-signin"></div>
+    </form>
+  </div>
+</section>
+
+<section id="v-setpw" class="hide">
+  <div class="card narrow">
+    <h2 style="font-size:32px;font-weight:300">Choose your password</h2>
+    <p class="muted small">At least 12 characters. A short sentence you will remember works well.</p>
+    <form id="f-setpw">
+      <label for="pw1">New password</label><input id="pw1" type="password" autocomplete="new-password" minlength="12" required>
+      <label for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" minlength="12" required>
+      <p style="margin-top:16px"><button class="go" type="submit">Save password</button></p>
+      <div class="err" id="e-setpw"></div>
+    </form>
+  </div>
+</section>
+
+<section id="v-mfa" class="hide">
+  <div class="card narrow">
+    <h2 style="font-size:32px;font-weight:300">Second step</h2>
+    <div id="mfa-enrol" class="hide">
+      <p class="small">Set up your authenticator app once. Open Google Authenticator or Microsoft Authenticator on your phone, add an account, and scan this code.</p>
+      <div class="qr"><img id="qr" alt="Code to scan with your authenticator app"></div>
+      <p class="small muted">Can't scan it? Type this key into the app instead: <code id="secret"></code></p>
+    </div>
+    <p class="small" id="mfa-ask">Enter the 6-digit code your authenticator app shows now.</p>
+    <form id="f-mfa">
+      <label for="code">Code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <p style="margin-top:16px"><button class="go" type="submit">Verify</button></p>
+      <div class="err" id="e-mfa"></div>
+    </form>
+  </div>
+</section>
+
+<style>
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.head h2{font-size:40px;font-weight:300}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr);gap:12px;align-items:center;text-align:left;width:100%;padding:14px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);min-height:64px}
+.row:hover{border-color:var(--dusk)}
+.row b{font-weight:600}
+.amt{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:20px;font-weight:600}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) auto}.row .c3,.row .c4{grid-column:1/-1}}
+.empty{padding:40px;text-align:center;color:var(--sub)}
+</style>
+<section id="v-queue" class="hide">
+  <div class="head"><div><h2>Call queue</h2><p class="muted small" id="q-note">Only debtors who can lawfully be called right now: hours, holidays, weekly limits and restrictions are already checked.</p></div><button id="q-refresh">Refresh</button></div>
+  <div class="rows" id="q-rows"></div>
+</section>
+
+<section id="v-traces" class="hide">
+  <div class="head"><div><h2>Trace queue</h2><p class="muted small">People we can't reach by post, and debtors whose insolvency register search is still to do. Nobody can be contacted until the register has been searched.</p></div><button id="t-refresh">Refresh</button></div>
+  <div class="rows" id="t-rows"></div>
+</section>
+
+<section id="v-find" class="hide">
+  <div class="head"><h2>Find a debtor</h2></div>
+  <form id="f-find" class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+    <div style="flex:1 1 260px"><label for="term">Name or client reference</label><input id="term" required></div>
+    <button class="go" type="submit">Search</button>
+  </form>
+  <div class="rows" id="find-rows" style="margin-top:16px"></div>
+</section>
+
+<style>
+.file-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.file-top h2{font-size:44px;font-weight:300}
+.bal{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:48px;font-weight:600;color:var(--rose);line-height:1}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.grid .card h3{font-size:20px;margin-bottom:10px}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.checks li{justify-content:flex-start}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.okmsg{color:var(--ok);font-size:14px;min-height:20px;margin-top:8px}
+@media(max-width:820px){.file-top,.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-file" class="hide">
+  <p><button id="back">&larr; Back</button></p>
+  <div class="file-top">
+    <div class="card">
+      <h2 id="d-name"></h2>
+      <p class="muted" id="d-sub"></p>
+      <p id="d-flags"></p>
+    </div>
+    <div class="card">
+      <div class="muted small">Still owing</div>
+      <div class="bal" id="d-bal"></div>
+      <p class="small muted" id="d-made"></p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Can I contact them now?</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="chk-ch" aria-label="Contact method" style="flex:1 1 140px"><option value="call">Call</option><option value="sms">Text</option><option value="email">Email</option><option value="letter">Letter</option></select>
+        <button id="chk-go">Check</button>
+      </div>
+      <ul class="list checks" id="chk-out" style="margin-top:10px"></ul>
+    </div>
+
+    <div class="card">
+      <h3>Record a contact</h3>
+      <form id="f-log">
+        <div class="two">
+          <div><label for="lg-ch">Method</label><select id="lg-ch"><option value="call">Call</option><option value="sms">Text</option><option value="email">Email</option><option value="letter">Letter</option></select></div>
+          <div><label for="lg-out">Result</label><select id="lg-out"></select></div>
+        </div>
+        <label for="lg-notes">Notes</label><textarea id="lg-notes" rows="3" placeholder="What was said or agreed"></textarea>
+        <div class="two">
+          <div><label for="lg-cb">Call back</label><input id="lg-cb" type="datetime-local"></div>
+          <div><label for="lg-rep">Spoke to</label><select id="lg-rep"><option value="0">The debtor</option><option value="1">Their representative</option></select></div>
+        </div>
+        <p style="margin-top:12px"><button class="go" type="submit">Save</button></p>
+        <div class="err" id="e-log"></div><div class="okmsg" id="o-log"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Contact details</h3>
+      <ul class="list" id="d-contacts"></ul>
+    </div>
+
+    <div class="card">
+      <h3>Record a payment</h3>
+      <form id="f-pay">
+        <div class="two">
+          <div><label for="py-amt">Amount ($)</label><input id="py-amt" inputmode="decimal" required></div>
+          <div><label for="py-on">Received on</label><input id="py-on" type="date" required></div>
+        </div>
+        <div class="two">
+          <div><label for="py-by">Paid to</label><select id="py-by"><option value="agency">Us (trust account)</option><option value="client">The client directly</option></select></div>
+          <div><label for="py-m">Method</label><select id="py-m"><option value="bank_transfer">Bank transfer</option><option value="direct_debit">Direct debit</option><option value="card">Card</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
+        </div>
+        <label for="py-ref">Reference</label><input id="py-ref">
+        <p style="margin-top:12px"><button class="go" type="submit">Save payment</button></p>
+        <div class="err" id="e-pay"></div><div class="okmsg" id="o-pay"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Letters</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="lt-code" aria-label="Letter" style="flex:1 1 200px">
+          <option value="first_contact">First letter</option><option value="balance_now_due">Whole balance now due</option>
+          <option value="listing_notice">Notice before listing (NZ)</option><option value="payment_request_6q">Overdue payment notice (AU)</option>
+          <option value="intention_to_list_21d3">Notice of intention to list (AU)</option><option value="paid_in_full">Paid in full</option>
+        </select>
+        <button id="lt-go">Prepare</button>
+      </div>
+      <div class="err" id="e-lt"></div>
+      <ul class="list" id="d-letters" style="margin-top:8px"></ul>
+    </div>
+
+    <div class="card">
+      <h3>History</h3>
+      <ul class="list" id="d-log"></ul>
+    </div>
+  </div>
+</section>
+
+<style>
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button[aria-current=page]{border-color:var(--rose);color:var(--rose)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:middle}
+th{color:var(--sub);font-weight:500;font-size:14px;border-top:0}
+td select{min-height:40px}
+.bandrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:15px;margin:6px 0}
+.check input{width:22px;min-height:22px}
+@media(max-width:600px){table{font-size:14px}
+  #v-admin thead{display:none}
+  #st-rows tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  #st-rows td{border:0;padding:0}
+  #st-rows td:nth-child(1){font-weight:600} #st-rows td:nth-child(2){grid-column:1/-1;color:var(--sub);word-break:break-all}}
+</style>
+<section id="v-admin" class="hide">
+  <div class="head"><h2>Admin</h2></div>
+  <div class="tabs"><button data-tab="staff" aria-current="page">Staff</button><button data-tab="clients">Clients</button></div>
+
+  <div id="tab-staff">
+    <div class="grid">
+      <div class="card" style="grid-column:1/-1">
+        <h3>Staff</h3>
+        <div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Active</th><th></th></tr></thead><tbody id="st-rows"></tbody></table></div>
+        <div class="err" id="e-st"></div>
+      </div>
+      <div class="card">
+        <h3>Invite a staff member</h3>
+        <form id="f-inv">
+          <label for="iv-n">Full name</label><input id="iv-n" required>
+          <label for="iv-e">Email</label><input id="iv-e" type="email" required>
+          <label for="iv-r">Access level</label><select id="iv-r"><option value="collector">Collector</option><option value="supervisor">Supervisor</option><option value="accounts">Accounts</option><option value="admin">Admin</option></select>
+          <p class="small muted">You get a sign-in link to send them (text or email). It works once, for an hour. They choose a password, then set up the authenticator app.</p>
+          <p><button class="go" type="submit">Create account</button></p>
+          <div class="err" id="e-inv"></div><div class="okmsg" id="o-inv"></div>
+        </form>
+      </div>
+      <div class="card">
+        <h3>What each level can do</h3>
+        <ul class="list small">
+          <li><span><b>Collector</b>: call queue, contact records, letters, traces, insolvency searches, payments</span></li>
+          <li><span><b>Supervisor</b>: everything a collector can, plus default listings and debt details</span></li>
+          <li><span><b>Accounts</b>: payments, remittances, retainers, fee schedules</span></li>
+          <li><span><b>Admin</b>: everything, plus staff, clients, terms and letter wording</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-clients" class="hide">
+    <div class="grid">
+      <div class="card">
+        <h3>Clients</h3>
+        <ul class="list" id="cl-rows"></ul>
+        <p><button id="cl-new">Add a client</button></p>
+      </div>
+      <div class="card" id="cl-detail"><p class="muted">Choose a client.</p></div>
+    </div>
+    <div class="grid" id="cl-more" style="margin-top:16px"></div>
+  </div>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:5}
+.dlg .card{width:min(560px,100%);max-height:90vh;overflow:auto}
+</style>
+<div class="dlg hide" id="dlg"><div class="card" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
+  <h3 id="dlg-h" style="font-size:24px;margin-bottom:8px"></h3>
+  <form id="f-dlg"><div id="dlg-body"></div>
+    <p style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="submit" id="dlg-ok">Save</button><button type="button" id="dlg-x">Cancel</button></p>
+    <div class="err" id="e-dlg"></div>
+  </form>
+</div></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SUPABASE_URL = 'https://pdugqbanyazydlroqfoo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_gWLn14sco1jSU6C3tRNV_w_ameAD3FR';
+const DEMO = location.protocol === 'file:' || /claude/i.test(location.hostname) || !window.supabase;
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = (c, cur) => (c < 0 ? '-' : '') + '$' + (Math.abs(c) / 100).toLocaleString('en-NZ', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + (cur ? ' ' + cur : '');
+const when = t => t ? new Date(t).toLocaleString('en-NZ', {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+const day = t => t ? new Date(t + (t.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('en-NZ', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const cur = j => (j || '').startsWith('AU') ? 'AUD' : 'NZD';
+const OUTCOMES = {call: ['spoke', 'spoke_ended', 'voicemail', 'no_answer', 'engaged', 'wrong_number', 'disconnected'], sms: ['sent', 'bounced', 'received'], email: ['sent', 'bounced', 'received'], letter: ['sent', 'returned', 'received']};
+const OUT_LABEL = {spoke: 'Spoke to them', spoke_ended: 'They hung up', voicemail: 'Left voicemail', no_answer: 'No answer', engaged: 'Engaged', wrong_number: 'Wrong number', disconnected: 'Disconnected', sent: 'Sent', bounced: 'Bounced', received: 'Received from them', returned: 'Returned to sender'};
+const LETTER = {first_contact: 'First letter', balance_now_due: 'Whole balance now due', listing_notice: 'Notice before listing', payment_request_6q: 'Overdue payment notice (s6Q)', intention_to_list_21d3: 'Notice of intention to list (s21D(3))', paid_in_full: 'Paid in full'};
+const errText = e => (e && (e.message || e.error_description)) || String(e);
+
+/* ---------- data: the real database, or sample data in the preview ---------- */
+let sb = null;
+const live = {
+  async signIn(email, password) { const {error} = await sb.auth.signInWithPassword({email, password}); if (error) throw error; },
+  async signOut() { await sb.auth.signOut(); },
+  async session() { const {data} = await sb.auth.getSession(); return data.session; },
+  async mfaState() {
+    const {data: aal} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    const {data: f} = await sb.auth.mfa.listFactors();
+    return {done: aal.currentLevel === 'aal2', factor: (f.totp || []).find(x => x.status === 'verified')};
+  },
+  async enrol() {
+    const {data: f} = await sb.auth.mfa.listFactors();
+    for (const x of (f.all || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({factorId: x.id});
+    const {data, error} = await sb.auth.mfa.enroll({factorType: 'totp', friendlyName: 'Authenticator ' + Date.now()});
+    if (error) throw error; return {id: data.id, qr: data.totp.qr_code, secret: data.totp.secret};
+  },
+  async verify(factorId, code) { const {error} = await sb.auth.mfa.challengeAndVerify({factorId, code}); if (error) throw error; },
+  async me() { const {data, error} = await sb.rpc('my_access'); if (error) throw error; const r = data[0] || {}; const {data: u} = await sb.auth.getUser(); return {...r, email: u.user?.email}; },
+  async workQueue() { const {data, error} = await sb.rpc('work_queue', {p_at: new Date().toISOString(), p_limit: 100}); if (error) throw error; return data; },
+  async traceQueue() { const {data, error} = await sb.rpc('trace_queue'); if (error) throw error; return data; },
+  async find(term) {
+    const t = term.replace(/[%,()]/g, ' ').trim();
+    const {data: byName, error} = await sb.from('debts').select('id,client_reference,status,principal_cents,costs_cents,jurisdiction,people!inner(full_name),clients(name)').ilike('people.full_name', '%' + t + '%').limit(30);
+    if (error) throw error;
+    const {data: byRef} = await sb.from('debts').select('id,client_reference,status,principal_cents,costs_cents,jurisdiction,people(full_name),clients(name)').ilike('client_reference', '%' + t + '%').limit(30);
+    const seen = new Set(); return [...byName, ...(byRef || [])].filter(d => !seen.has(d.id) && seen.add(d.id));
+  },
+  async file(id) {
+    const {data: d, error} = await sb.from('debts').select('*, people(*), clients(name,legal_name)').eq('id', id).single(); if (error) throw error;
+    const [c, l, t, p] = await Promise.all([
+      sb.from('contact_points').select('*').eq('person_id', d.person_id).order('found_at', {ascending: false}),
+      sb.from('contact_log').select('*').eq('debt_id', id).order('occurred_at', {ascending: false}).limit(200),
+      sb.from('letters').select('id,status,sent_on,prepared_at,sent_to,subject,body,letter_templates(code,title)').eq('debt_id', id).order('prepared_at', {ascending: false}),
+      sb.from('payments').select('*').eq('debt_id', id).order('received_on', {ascending: false})]);
+    return {debt: d, contacts: c.data || [], log: l.data || [], letters: (t.data || []).map(x => ({...x, code: x.letter_templates?.code})), payments: p.data || []};
+  },
+  async canContact(id, ch, rep) { const {data, error} = await sb.rpc('can_contact', {p_debt: id, p_channel: ch, p_to_representative: rep}); if (error) throw error; return data; },
+  async logContact(r) { const {error} = await sb.from('contact_log').insert(r); if (error) throw error; },
+  async markWrong(cp) { const {error} = await sb.from('contact_points').update({status: 'wrong', confirmed_at: null, confirmed_by: null}).eq('id', cp); if (error) throw error; },
+  async confirm(cp) { const {data: u} = await sb.auth.getUser(); const {error} = await sb.from('contact_points').update({status: 'confirmed', confirmed_at: new Date().toISOString(), confirmed_by: u.user.id}).eq('id', cp); if (error) throw error; },
+  async pay(r) { const {error} = await sb.from('payments').insert(r); if (error) throw error; },
+  async prepareLetter(id, code) { const {data, error} = await sb.rpc('prepare_letter', {p_debt: id, p_code: code, p_channel: 'post', p_to_rep: false}); if (error) throw error; return data; },
+  async markSent(id) { const {error} = await sb.rpc('mark_letter_sent', {p_letter: id}); if (error) throw error; },
+  async markReturned(id) { const {error} = await sb.rpc('mark_letter_returned', {p_letter: id}); if (error) throw error; },
+  async traceResult(a) { const {data, error} = await sb.rpc('record_trace_result', a); if (error) throw error; return data[0]; },
+  async insolvency(a) { const {error} = await sb.rpc('record_insolvency_check', a); if (error) throw error; },
+  async linkSignIn(token_hash, type) { const {error} = await sb.auth.verifyOtp({token_hash, type}); if (error) throw error; },
+  async bootstrap(code) {
+    const r = await fetch(SUPABASE_URL + '/functions/v1/bootstrap-admin', {method: 'POST', headers: {'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY}, body: JSON.stringify({code})});
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Setup failed'); return j;
+  },
+  async setPw(pw) { const {error} = await sb.auth.updateUser({password: pw}); if (error) throw error; },
+  async staffList() { const {data, error} = await sb.from('staff').select('*').order('full_name'); if (error) throw error; return data; },
+  async staffUpdate(id, patch) { const {error} = await sb.from('staff').update(patch).eq('user_id', id); if (error) throw error; },
+  async invite(body) {
+    const {data, error} = await sb.functions.invoke('invite-user', {body: {...body, redirect_to: location.origin + location.pathname}});
+    if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (_) {} throw new Error(m); }
+    if (data && data.error) throw new Error(data.error); return data;
+  },
+  async clients() { const {data, error} = await sb.from('clients').select('*').order('name'); if (error) throw error; return data; },
+  async clientSave(c) {
+    const {id, ...row} = c;
+    const q = id ? sb.from('clients').update(row).eq('id', id).select().single() : sb.from('clients').insert(row).select().single();
+    const {data, error} = await q; if (error) throw error; return data;
+  },
+  async clientExtras(id) {
+    const [u, t, f] = await Promise.all([
+      sb.from('client_users').select('*').eq('client_id', id).order('full_name'),
+      sb.from('terms_versions').select('*').eq('client_id', id).order('created_at', {ascending: false}),
+      sb.from('fee_schedules').select('*, commission_bands(min_cents,max_cents,rate_pct), action_fees(action_code,fee_cents)').eq('client_id', id).order('effective_from', {ascending: false}).order('saved_seq', {ascending: false})]);
+    for (const x of [u, t, f]) if (x.error) throw x.error;
+    return {users: u.data, terms: t.data, fees: f.data};
+  },
+  async clientUserUpdate(id, patch) { const {error} = await sb.from('client_users').update(patch).eq('user_id', id); if (error) throw error; },
+  async termsAdd(r) { const {error} = await sb.from('terms_versions').insert(r); if (error) throw error; },
+  async feeSave(a) { const {data, error} = await sb.rpc('save_fee_schedule', a); if (error) throw error; return data; }
+};
+
+const demo = (() => {
+  const ago = (d, h = 10) => { const t = new Date(); t.setDate(t.getDate() - d); t.setHours(h, 0, 0, 0); return t.toISOString(); };
+  const people = {
+    p1: {id: 'p1', full_name: 'Tama Rewiti', contact_restriction: 'none', insolvency_checked_at: ago(3)},
+    p2: {id: 'p2', full_name: 'Grace Fonoti', contact_restriction: 'written_only', insolvency_checked_at: ago(5)},
+    p3: {id: 'p3', full_name: 'Liam Cartwright', contact_restriction: 'none', insolvency_checked_at: ago(9)},
+    p4: {id: 'p4', full_name: 'Priya Naidu', contact_restriction: 'none', insolvency_checked_at: null},
+    p5: {id: 'p5', full_name: 'Sione Taufa', contact_restriction: 'none', insolvency_checked_at: ago(2)}};
+  const debts = [
+    {id: 'd1', person_id: 'p1', client: 'Simtec Therapeutic Limited', client_reference: 'SIM-10422', principal_cents: 412000, costs_cents: 82400, overdue_cents: 48000, jurisdiction: 'NZ', status: 'active', created_at: ago(12)},
+    {id: 'd2', person_id: 'p2', client: 'Simtec Therapeutic Limited', client_reference: 'SIM-10388', principal_cents: 538000, costs_cents: 107600, overdue_cents: 64000, jurisdiction: 'NZ', status: 'active', created_at: ago(20)},
+    {id: 'd3', person_id: 'p3', client: 'Simtec Therapeutic Pty Ltd', client_reference: 'AU-55190', principal_cents: 389000, costs_cents: 0, overdue_cents: null, jurisdiction: 'AU-QLD', status: 'arrangement', created_at: ago(40)},
+    {id: 'd4', person_id: 'p4', client: 'Simtec Therapeutic Limited', client_reference: 'SIM-10501', principal_cents: 290000, costs_cents: 58000, overdue_cents: 32000, jurisdiction: 'NZ', status: 'accepted', created_at: ago(1)},
+    {id: 'd5', person_id: 'p5', client: 'Simtec Therapeutic Limited', client_reference: 'SIM-10377', principal_cents: 621000, costs_cents: 124200, overdue_cents: 72000, jurisdiction: 'NZ', status: 'active', created_at: ago(30)}];
+  const contacts = [
+    {id: 'c1', person_id: 'p1', kind: 'phone', value: '021 555 0142', status: 'confirmed', source: 'client'},
+    {id: 'c2', person_id: 'p1', kind: 'address', value: '14 Kowhai Road, Mangere, Auckland 2022', status: 'unconfirmed', source: 'client'},
+    {id: 'c3', person_id: 'p2', kind: 'email', value: 'grace.f@example.co.nz', status: 'confirmed', source: 'client'},
+    {id: 'c4', person_id: 'p2', kind: 'address', value: '3/9 Titirangi Road, New Lynn, Auckland 0600', status: 'confirmed', source: 'client'},
+    {id: 'c5', person_id: 'p3', kind: 'phone', value: '0412 555 019', status: 'confirmed', source: 'client'},
+    {id: 'c6', person_id: 'p4', kind: 'phone', value: '022 555 0877', status: 'unconfirmed', source: 'client'},
+    {id: 'c7', person_id: 'p5', kind: 'phone', value: '027 555 0390', status: 'unconfirmed', source: 'client'},
+    {id: 'c8', person_id: 'p5', kind: 'address', value: '22 Massey Road, Otahuhu, Auckland 1062', status: 'wrong', source: 'client'}];
+  const log = [
+    {id: 'l1', debt_id: 'd1', channel: 'letter', outcome: 'sent', direction: 'outbound', occurred_at: ago(11), notes: 'First letter sent to 14 Kowhai Road'},
+    {id: 'l2', debt_id: 'd1', channel: 'call', outcome: 'no_answer', direction: 'outbound', occurred_at: ago(2, 11), notes: ''},
+    {id: 'l3', debt_id: 'd3', channel: 'call', outcome: 'spoke', direction: 'outbound', occurred_at: ago(14), notes: 'Agreed $60 a week from Friday', callback_at: ago(-0.0, 9)},
+    {id: 'l4', debt_id: 'd5', channel: 'letter', outcome: 'returned', direction: 'inbound', occurred_at: ago(6), notes: 'First letter returned: gone, no address'}];
+  const letters = [{id: 't1', debt_id: 'd1', code: 'first_contact', status: 'sent', sent_on: ago(11).slice(0, 10), prepared_at: ago(11), sent_to: '14 Kowhai Road, Mangere, Auckland 2022', body: 'Sample letter text'}];
+  const staff = [{user_id: 'u1', full_name: 'Sample Admin', email: 'sample.admin@example.co.nz', role: 'admin', active: true},
+    {user_id: 'u2', full_name: 'Sample Collector', email: 'sample.collector@example.co.nz', role: 'collector', active: true}];
+  const clients = [{id: 'cl1', name: 'Simtec NZ', legal_name: 'Simtec Therapeutic Limited', country: 'NZ', nzbn: '9429053287908', abn: null, status: 'active', agreement_signed_on: null, acceleration_clause: 'clause 11(c)', costs_clause: 'clause 12(b)', listing_preapproved: false, consumer_credit: true},
+    {id: 'cl2', name: 'Simtec AU', legal_name: 'Simtec Therapeutic Pty Ltd', country: 'AU', nzbn: null, abn: '98672273924', status: 'active', agreement_signed_on: null, acceleration_clause: null, costs_clause: null, listing_preapproved: false, consumer_credit: true}];
+  const cusers = [{user_id: 'cu1', client_id: 'cl1', full_name: 'Sample Client User', email: 'client@example.co.nz', can_instruct: true, active: true}];
+  const terms = [{id: 'tv1', client_id: 'cl1', label: 'v1.6', allows_recovery_costs: true, recovery_costs_wording: 'Clause 12(b): collection agency fees and costs are payable by the customer', created_at: ago(5)}];
+  const fees = [{id: 'fs1', client_id: 'cl1', label: 'Standard', effective_from: ago(5).slice(0, 10), retainer_cents: 0, retainer_period: 'week', recover_commission_from_debtor: true,
+    commission_bands: [{min_cents: 0, max_cents: null, rate_pct: 20}], action_fees: [{action_code: 'trace', fee_cents: 4500}]}];
+  const payments = [{id: 'y1', debt_id: 'd3', amount_cents: 6000, received_on: ago(7).slice(0, 10), received_by: 'agency', method: 'bank_transfer', commission_cents: 1200, gst_cents: 120}];
+  const owing = d => d.principal_cents + d.costs_cents - payments.filter(p => p.debt_id === d.id).reduce((s, p) => s + p.amount_cents, 0);
+  const shaped = d => ({...d, people: people[d.person_id], clients: {name: d.client, legal_name: d.client}});
+  const wait = v => new Promise(r => setTimeout(() => r(v), 120));
+  return {
+    async signIn() {}, async signOut() {}, async session() { return {}; },
+    async mfaState() { return {done: true}; }, async me() { return {is_staff_account: true, role: 'admin', second_step_done: true, email: 'sample.admin@example.co.nz'}; },
+    async workQueue() {
+      return wait(debts.filter(d => people[d.person_id].insolvency_checked_at && d.id !== 'd2').map(d => ({debt_id: d.id, debtor: people[d.person_id].full_name, client: d.client, balance_cents: owing(d),
+        reason: d.id === 'd3' ? 'Call back due' : log.some(l => l.debt_id === d.id) ? 'Follow up' : 'New file', last_contact_at: (log.find(l => l.debt_id === d.id) || {}).occurred_at})));
+    },
+    async traceQueue() {
+      return wait([{task: 'Find contact details', trace_id: 'tr1', debt_id: 'd5', debtor: 'Sione Taufa', client: 'Simtec Therapeutic Limited', reason: 'No working postal address', since: ago(6)},
+        ...Object.values(people).filter(p => !p.insolvency_checked_at).map(p => ({task: 'Search the insolvency register', trace_id: null, debt_id: debts.find(d => d.person_id === p.id).id, debtor: p.full_name, client: 'Simtec Therapeutic Limited', reason: 'Must be searched before any contact', since: ago(1)}))]);
+    },
+    async find(t) { t = t.toLowerCase(); return wait(debts.filter(d => people[d.person_id].full_name.toLowerCase().includes(t) || d.client_reference.toLowerCase().includes(t)).map(shaped)); },
+    async file(id) {
+      const d = debts.find(x => x.id === id);
+      return wait({debt: shaped(d), contacts: contacts.filter(c => c.person_id === d.person_id), log: log.filter(l => l.debt_id === id).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)), letters: letters.filter(l => l.debt_id === id), payments: payments.filter(p => p.debt_id === id)});
+    },
+    async canContact(id, ch) {
+      const d = debts.find(x => x.id === id), p = people[d.person_id], h = new Date().getHours(), dow = new Date().getDay();
+      return wait([
+        {check_code: 'insolvency_checked', passed: !!p.insolvency_checked_at, message: 'Search the insolvency register for this person before any contact'},
+        {check_code: 'contact_restriction', passed: p.contact_restriction !== 'written_only' || ch !== 'call', message: 'The debtor has asked for written contact only'},
+        {check_code: 'within_hours', passed: ch === 'letter' || (h >= 8 && h < 20), message: 'Outside contact hours where the debtor lives'},
+        {check_code: 'not_sunday', passed: ch === 'letter' || dow !== 0, message: 'No contact on Sundays'},
+        {check_code: 'weekly_limit', passed: true, message: '1 contact in the last 7 days; the limit is 3'}]);
+    },
+    async logContact(r) { log.push({...r, id: 'l' + Date.now(), occurred_at: new Date().toISOString()}); },
+    async markWrong(cp) { contacts.find(c => c.id === cp).status = 'wrong'; },
+    async confirm(cp) { contacts.find(c => c.id === cp).status = 'confirmed'; },
+    async pay(r) { payments.push({...r, id: 'y' + Date.now(), commission_cents: Math.round(r.amount_cents * .2), gst_cents: Math.round(r.amount_cents * .03)}); },
+    async prepareLetter(id, code) {
+      if (code === 'balance_now_due') throw new Error('The whole balance is not due yet: it needs a first letter sent at least 21 days ago whose overdue amount was not paid');
+      if (code !== 'first_contact' && code !== 'paid_in_full') throw new Error('Start a default listing for this debt before sending listing notices');
+      if (code === 'paid_in_full') throw new Error('The debt is not paid in full');
+      const d = debts.find(x => x.id === id), a = contacts.find(c => c.person_id === d.person_id && c.kind === 'address' && c.status !== 'wrong');
+      if (!a) throw new Error('No postal address on file for this debtor');
+      const l = {id: 't' + Date.now(), debt_id: id, code, status: 'prepared', prepared_at: new Date().toISOString(), sent_to: a.value, body: 'Sample letter text'}; letters.unshift(l); return l.id;
+    },
+    async markSent(lid) { const l = letters.find(x => x.id === lid); l.status = 'sent'; l.sent_on = today(); log.push({id: 'l' + Date.now(), debt_id: l.debt_id, channel: 'letter', outcome: 'sent', direction: 'outbound', occurred_at: new Date().toISOString(), notes: LETTER[l.code] + ' sent to ' + l.sent_to}); },
+    async markReturned(lid) { const l = letters.find(x => x.id === lid); l.status = 'returned'; },
+    async traceResult() { return {new_details: 1, status: 'found', fee_cents: 4500}; },
+    async insolvency(a) { const p = people[a.p_person]; p.insolvency_checked_at = new Date().toISOString(); },
+    async linkSignIn() {}, async bootstrap() { return {}; }, async setPw() {},
+    async staffList() { return wait(staff.map(x => ({...x}))); },
+    async staffUpdate(id, patch) {
+      const s = staff.find(x => x.user_id === id), after = staff.map(x => x === s ? {...x, ...patch} : x);
+      if (!after.some(x => x.role === 'admin' && x.active)) throw new Error('There must always be at least one active administrator. Make someone else an admin first.');
+      Object.assign(s, patch);
+    },
+    async invite(b) {
+      if (b.resend) return {ok: true, link: 'https://nkeats.github.io/collections-system/' + (b.kind === 'client' ? 'portal' : 'staff') + '.html#setup=SAMPLE&type=magiclink'};
+      if (b.kind === 'staff') { if (staff.some(x => x.email === b.email)) throw new Error('That email already has an account'); staff.push({user_id: 'u' + Date.now(), full_name: b.full_name, email: b.email, role: b.role, active: true}); }
+      else cusers.push({user_id: 'cu' + Date.now(), client_id: b.client_id, full_name: b.full_name, email: b.email, can_instruct: b.can_instruct, active: true});
+      return {ok: true, link: 'https://nkeats.github.io/collections-system/' + (b.kind === 'client' ? 'portal' : 'staff') + '.html#setup=SAMPLE&type=invite'};
+    },
+    async clients() { return wait(clients.map(x => ({...x}))); },
+    async clientSave(c) {
+      if (c.abn && !/^\d{11}$/.test(c.abn)) throw new Error('An ABN is 11 digits');
+      if (c.id) { Object.assign(clients.find(x => x.id === c.id), c); return c; }
+      const n = {...c, id: 'cl' + Date.now()}; clients.push(n); return n;
+    },
+    async clientExtras(id) { return wait({users: cusers.filter(x => x.client_id === id), terms: terms.filter(x => x.client_id === id), fees: fees.filter(x => x.client_id === id)}); },
+    async clientUserUpdate(id, patch) { Object.assign(cusers.find(x => x.user_id === id), patch); },
+    async termsAdd(r) { terms.unshift({...r, id: 'tv' + Date.now(), created_at: new Date().toISOString()}); },
+    async feeSave(a) {
+      if (a.p_effective_from < today()) throw new Error('A fee schedule starts today or later; it cannot be backdated');
+      if (a.p_recover_from_debtor && clients.find(x => x.id === a.p_client).country === 'AU') throw new Error('Collection costs cannot be passed to debtors on this Australian schedule (Queensland Debt Collectors (Field Agents and Collection Agents) Act 2014 s27)');
+      let min = 0; const bands = a.p_bands.map(b => { const r = {min_cents: min, max_cents: b.up_to, rate_pct: b.rate}; min = b.up_to || min; return r; });
+      fees.unshift({id: 'fs' + Date.now(), client_id: a.p_client, label: a.p_label, effective_from: a.p_effective_from, retainer_cents: a.p_retainer_cents, retainer_period: a.p_retainer_period,
+        recover_commission_from_debtor: a.p_recover_from_debtor, commission_bands: bands, action_fees: Object.entries(a.p_action_fees).map(([k, v]) => ({action_code: k, fee_cents: v}))});
+    }
+  };
+})();
+
+const api = DEMO ? demo : live;
+if (!DEMO) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ---------- views ---------- */
+const VIEWS = ['signin', 'setpw', 'mfa', 'queue', 'traces', 'find', 'file', 'admin'];
+let current = null, fileId = null, mfaFactor = null, lastList = 'queue';
+function show(v) {
+  current = v;
+  VIEWS.forEach(x => $('v-' + x).classList.toggle('hide', x !== v));
+  document.querySelectorAll('#nav button').forEach(b => b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (['queue', 'traces', 'find'].includes(v)) lastList = v;
+  window.scrollTo(0, 0);
+}
+
+async function start() {
+  $('demo').classList.toggle('hide', !DEMO);
+  try {
+    // a sign-in link (from an admin, or the one-time first-admin setup) signs the person in for one purpose:
+    // choosing their own password. The link is removed from the address bar straight away so it is not left in history.
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (!DEMO && (h.get('setup') || h.get('setup-code'))) {
+      history.replaceState(null, '', location.pathname);
+      try {
+        if (h.get('setup-code')) { const t = await api.bootstrap(h.get('setup-code')); await api.linkSignIn(t.token_hash, t.type); }
+        else await api.linkSignIn(h.get('setup'), h.get('type') === 'magiclink' ? 'magiclink' : 'invite');
+        return show('setpw');
+      } catch (x) { $('e-signin').textContent = 'That link did not work: ' + errText(x) + '. Links last an hour and work once; ask an administrator for a new one.'; return show('signin'); }
+    }
+    const s = await api.session();
+    if (!s) return show('signin');
+    const m = await api.mfaState();
+    if (!m.done) return askMfa(m.factor);
+    const me = await api.me();
+    if (!me.is_staff_account) { await api.signOut(); $('e-signin').textContent = 'This account is not a staff account.'; return show('signin'); }
+    $('who').textContent = me.email + ' · ' + (me.role || '');
+    $('nav-admin').classList.toggle('hide', me.role !== 'admin');
+    $('nav').classList.remove('hide'); $('signout').classList.remove('hide');
+    openQueue();
+  } catch (e) { $('e-signin').textContent = errText(e); show('signin'); }
+}
+
+async function askMfa(factor) {
+  $('e-mfa').textContent = ''; $('code').value = '';
+  if (factor) { mfaFactor = factor.id; $('mfa-enrol').classList.add('hide'); }
+  else {
+    const f = await api.enrol(); mfaFactor = f.id;
+    $('qr').src = f.qr; $('secret').textContent = f.secret; $('mfa-enrol').classList.remove('hide');
+  }
+  show('mfa'); $('code').focus();
+}
+
+$('f-signin').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-signin').textContent = '';
+  try { await api.signIn($('email').value.trim(), $('pw').value); $('pw').value = ''; start(); }
+  catch (x) { $('e-signin').textContent = 'Sign-in failed: ' + errText(x); }
+});
+$('f-mfa').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-mfa').textContent = '';
+  try { await api.verify(mfaFactor, $('code').value.trim()); start(); }
+  catch (x) { $('e-mfa').textContent = 'That code did not work. Check the time on your phone is set automatically, and try the newest code.'; }
+});
+$('signout').addEventListener('click', async () => { await api.signOut(); location.reload(); });
+document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => ({queue: openQueue, traces: openTraces, find: () => show('find'), admin: openAdmin})[b.dataset.view]()));
+
+function rowHTML(r) {
+  return `<button class="row" data-debt="${esc(r.debt_id)}"><span><b>${esc(r.debtor)}</b><br><span class="muted small">${esc(r.client)}</span></span>
+    <span class="amt">${r.balance_cents != null ? esc(money(r.balance_cents)) : ''}</span>
+    <span class="c3"><span class="pill ${r.reason === 'Call back due' ? 'warn' : ''}">${esc(r.reason)}</span></span>
+    <span class="c4 muted small">${r.last_contact_at ? 'Last contact ' + esc(when(r.last_contact_at)) : 'Not contacted yet'}</span></button>`;
+}
+function bindRows(el) { el.querySelectorAll('[data-debt]').forEach(b => b.addEventListener('click', () => openFile(b.dataset.debt))); }
+
+async function openQueue() {
+  show('queue'); const el = $('q-rows'); el.innerHTML = '<div class="empty">Loading…</div>';
+  try { const rows = await api.workQueue(); el.innerHTML = rows.length ? rows.map(rowHTML).join('') : '<div class="empty">Nobody can be called right now. Check the trace queue, or come back during contact hours.</div>'; bindRows(el); }
+  catch (e) { el.innerHTML = `<div class="empty">${esc(errText(e))}</div>`; }
+}
+$('q-refresh').addEventListener('click', openQueue);
+
+async function openTraces() {
+  show('traces'); const el = $('t-rows'); el.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const rows = await api.traceQueue();
+    el.innerHTML = rows.length ? rows.map((r, i) => `<div class="row"><span><b>${esc(r.debtor)}</b><br><span class="muted small">${esc(r.client)}</span></span>
+      <span><span class="pill ${r.trace_id ? 'bad' : 'warn'}">${esc(r.task)}</span></span><span class="c3 muted small">${esc(r.reason)} · since ${esc(day(r.since.slice(0, 10)))}</span>
+      <span class="c4" style="display:flex;gap:8px;flex-wrap:wrap"><button data-i="${i}" class="go">${r.trace_id ? 'Record result' : 'Record search'}</button><button data-open="${esc(r.debt_id)}">Open file</button></span></div>`).join('')
+      : '<div class="empty">Nothing waiting.</div>';
+    el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openFile(b.dataset.open)));
+    el.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { const r = rows[+b.dataset.i]; r.trace_id ? traceDialog(r) : insolvencyDialog(r); }));
+  } catch (e) { el.innerHTML = `<div class="empty">${esc(errText(e))}</div>`; }
+}
+$('t-refresh').addEventListener('click', openTraces);
+
+$('f-find').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('find-rows'); el.innerHTML = '<div class="empty">Searching…</div>';
+  try {
+    const rows = await api.find($('term').value);
+    el.innerHTML = rows.length ? rows.map(d => rowHTML({debt_id: d.id, debtor: d.people?.full_name, client: (d.clients?.name || '') + ' · ' + d.client_reference, balance_cents: null, reason: d.status, last_contact_at: null})).join('') : '<div class="empty">No match.</div>';
+    bindRows(el);
+  } catch (x) { el.innerHTML = `<div class="empty">${esc(errText(x))}</div>`; }
+});
+
+/* ---------- debtor file ---------- */
+let F = null;
+async function openFile(id) {
+  fileId = id; show('file'); $('d-name').textContent = 'Loading…';
+  try { F = await api.file(id); renderFile(); } catch (e) { $('d-name').textContent = errText(e); }
+}
+function renderFile() {
+  const d = F.debt, p = d.people || {}, c = cur(d.jurisdiction);
+  const paid = F.payments.reduce((s, x) => s + x.amount_cents, 0);
+  $('d-name').textContent = p.full_name || '';
+  $('d-sub').textContent = `${d.clients?.name || ''} · their ref ${d.client_reference || '–'} · ${d.jurisdiction} · ${d.status}`;
+  const flags = [];
+  if (p.contact_restriction && p.contact_restriction !== 'none') flags.push(['bad', {written_only: 'Written contact only', representative: 'Deal with their representative', no_contact: 'No contact'}[p.contact_restriction]]);
+  if (!p.insolvency_checked_at) flags.push(['warn', 'Insolvency register not searched yet']);
+  if (d.disputed) flags.push(['bad', 'Disputed: collection paused']);
+  if (d.hardship) flags.push(['warn', 'Hardship request open']);
+  $('d-flags').innerHTML = flags.map(([k, t]) => `<span class="pill ${k}">${esc(t)}</span>`).join(' ');
+  $('d-bal').textContent = money(d.principal_cents + d.costs_cents - paid, c);
+  $('d-made').textContent = `Debt ${money(d.principal_cents, c)}` + (d.costs_cents ? ` + collection costs ${money(d.costs_cents, c)}` : '') + (d.overdue_cents ? ` · overdue when referred ${money(d.overdue_cents, c)}` : '') + ` · paid ${money(paid, c)}`;
+  const KIND = {phone: 'Phone', email: 'Email', address: 'Address'};
+  $('d-contacts').innerHTML = F.contacts.length ? F.contacts.map(x => `<li><span><span class="muted small">${KIND[x.kind] || x.kind}</span><br>${x.status === 'wrong' ? '<s>' + esc(x.value) + '</s>' : esc(x.value)}</span>
+    <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill ${x.status === 'confirmed' ? 'ok' : x.status === 'wrong' ? 'bad' : ''}">${esc(x.status)}</span>
+    ${x.status !== 'wrong' ? `${x.status !== 'confirmed' ? `<button data-ok="${esc(x.id)}">Confirmed</button>` : ''}<button data-wrong="${esc(x.id)}">Wrong</button>` : ''}</span></li>`).join('') : '<li class="muted">No contact details. A trace has been opened.</li>';
+  $('d-contacts').querySelectorAll('[data-wrong]').forEach(b => b.addEventListener('click', async () => { try { await api.markWrong(b.dataset.wrong); openFile(fileId); } catch (e) { alertBox(errText(e)); } }));
+  $('d-contacts').querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', async () => { try { await api.confirm(b.dataset.ok); openFile(fileId); } catch (e) { alertBox(errText(e)); } }));
+  $('d-letters').innerHTML = F.letters.length ? F.letters.map(l => `<li><span><b>${esc(LETTER[l.code] || l.code)}</b><br><span class="muted small">${l.status === 'prepared' ? 'Prepared ' + esc(when(l.prepared_at)) : esc(l.status) + ' ' + esc(day(l.sent_on))} · ${esc(l.sent_to)}</span></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap">${l.body ? `<button data-view-letter="${esc(l.id)}">View</button>` : ''}${l.status === 'prepared' ? `<button class="go" data-sent="${esc(l.id)}">Mark posted</button>` : ''}${l.status === 'sent' ? `<button data-ret="${esc(l.id)}">Came back</button>` : ''}</span></li>`).join('') : '<li class="muted">No letters yet.</li>';
+  $('d-letters').querySelectorAll('[data-sent]').forEach(b => b.addEventListener('click', async () => { try { await api.markSent(b.dataset.sent); openFile(fileId); } catch (e) { $('e-lt').textContent = errText(e); } }));
+  $('d-letters').querySelectorAll('[data-ret]').forEach(b => b.addEventListener('click', async () => { try { await api.markReturned(b.dataset.ret); openFile(fileId); } catch (e) { $('e-lt').textContent = errText(e); } }));
+  $('d-letters').querySelectorAll('[data-view-letter]').forEach(b => b.addEventListener('click', () => { const l = F.letters.find(x => x.id === b.dataset.viewLetter); dialog(LETTER[l.code] || 'Letter', `<pre style="white-space:pre-wrap;font:15px/1.5 Inter">${esc(l.body)}</pre>`, null); }));
+  const hist = [...F.log.map(x => ({t: x.occurred_at, h: `${esc(({call: 'Call', sms: 'Text', email: 'Email', letter: 'Letter', visit: 'Visit'})[x.channel] || x.channel)}: ${esc(OUT_LABEL[x.outcome] || x.outcome)}${x.to_representative ? ' (representative)' : ''}`, n: x.notes, w: x.rule_breaches && x.rule_breaches.length ? 'Outside the rules: ' + x.rule_breaches.join(', ') : ''})),
+    ...F.payments.map(x => ({t: x.received_on, h: `${x.kind === 'reversal' ? 'Payment reversed' : 'Payment'} ${esc(money(x.amount_cents, c))} ${x.received_by === 'client' ? '(paid to client)' : ''}`, n: x.reference || '', w: ''}))].sort((a, b) => String(b.t).localeCompare(String(a.t)));
+  $('d-log').innerHTML = hist.length ? hist.map(x => `<li><span><b>${x.h}</b>${x.n ? '<br><span class="small">' + esc(x.n) + '</span>' : ''}${x.w ? '<br><span class="small" style="color:var(--bad)">' + esc(x.w) + '</span>' : ''}</span><span class="muted small">${esc(x.t.length === 10 ? day(x.t) : when(x.t))}</span></li>`).join('') : '<li class="muted">Nothing yet.</li>';
+  $('chk-out').innerHTML = ''; $('e-lt').textContent = ''; $('py-on').value = today();
+  setOutcomes();
+}
+$('back').addEventListener('click', () => ({queue: openQueue, traces: openTraces, find: () => show('find')})[lastList]());
+
+$('chk-go').addEventListener('click', async () => {
+  const el = $('chk-out'); el.innerHTML = '<li class="muted">Checking…</li>';
+  try {
+    const rows = await api.canContact(fileId, $('chk-ch').value, false), bad = rows.filter(r => !r.passed);
+    el.innerHTML = bad.length ? bad.map(r => `<li><span class="pill bad">No</span> ${esc(r.message)}</li>`).join('') : '<li><span class="pill ok">Yes</span> Every rule passes for this method right now.</li>';
+  } catch (e) { el.innerHTML = `<li>${esc(errText(e))}</li>`; }
+});
+
+function setOutcomes() { $('lg-out').innerHTML = OUTCOMES[$('lg-ch').value].map(o => `<option value="${o}">${OUT_LABEL[o]}</option>`).join(''); }
+$('lg-ch').addEventListener('change', setOutcomes);
+$('f-log').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-log').textContent = ''; $('o-log').textContent = '';
+  const out = $('lg-out').value, inbound = out === 'received' || out === 'returned';
+  try {
+    await api.logContact({debt_id: fileId, channel: $('lg-ch').value, direction: inbound ? 'inbound' : 'outbound', outcome: out,
+      to_representative: $('lg-rep').value === '1', notes: $('lg-notes').value.trim() || null, callback_at: $('lg-cb').value ? new Date($('lg-cb').value).toISOString() : null});
+    $('lg-notes').value = ''; $('lg-cb').value = ''; $('o-log').textContent = 'Saved.'; F = await api.file(fileId); renderFile();
+  } catch (x) { $('e-log').textContent = errText(x); }
+});
+
+$('f-pay').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-pay').textContent = ''; $('o-pay').textContent = '';
+  const v = $('py-amt').value.replace(/[$,\s]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(v) || +v <= 0) { $('e-pay').textContent = 'Enter an amount like 120 or 120.50'; return; }
+  try {
+    await api.pay({debt_id: fileId, amount_cents: Math.round(+v * 100), received_on: $('py-on').value, received_by: $('py-by').value, method: $('py-m').value, reference: $('py-ref').value.trim() || null});
+    $('py-amt').value = ''; $('py-ref').value = ''; $('o-pay').textContent = 'Payment saved.'; F = await api.file(fileId); renderFile();
+  } catch (x) { $('e-pay').textContent = errText(x); }
+});
+
+$('lt-go').addEventListener('click', async () => {
+  $('e-lt').textContent = '';
+  try { await api.prepareLetter(fileId, $('lt-code').value); F = await api.file(fileId); renderFile(); }
+  catch (e) { $('e-lt').textContent = errText(e); }
+});
+
+/* ---------- passwords ---------- */
+$('forgot').addEventListener('click', async () => {
+  $('e-signin').textContent = '';
+  $('o-signin').textContent = 'Ask an administrator for a new sign-in link (Admin, then "New sign-in link" next to your name). It lets you choose a new password; you will still need your authenticator code.';
+});
+$('f-setpw').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-setpw').textContent = '';
+  const a = $('pw1').value, b = $('pw2').value;
+  if (a.length < 12) { $('e-setpw').textContent = 'Use at least 12 characters.'; return; }
+  if (a !== b) { $('e-setpw').textContent = 'The two passwords are different.'; return; }
+  try { await api.setPw(a); $('pw1').value = $('pw2').value = ''; start(); }
+  catch (x) { $('e-setpw').textContent = 'Not saved: ' + errText(x) + '. If the link is old, ask an admin to send a new one.'; }
+});
+
+/* ---------- admin ---------- */
+const ROLES = [['collector', 'Collector'], ['supervisor', 'Supervisor'], ['accounts', 'Accounts'], ['admin', 'Admin']];
+const ACTIONS = [['trace', 'Address found by a trace'], ['field_visit', 'Home visit'], ['default_listing', 'Default listing'], ['demand_letter', 'Demand letter'], ['statutory_demand', 'Statutory demand']];
+const PERIOD = {week: 'a week', fortnight: 'a fortnight', month: 'a month'};
+const cents = v => { v = String(v ?? '').replace(/[$,\s]/g, ''); if (v === '') return 0; if (!/^\d+(\.\d{1,2})?$/.test(v)) throw new Error('Amounts look like 45 or 45.50'); return Math.round(+v * 100); };
+let clientList = [], clientId = null;
+
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x === b ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+  $('tab-staff').classList.toggle('hide', b.dataset.tab !== 'staff'); $('tab-clients').classList.toggle('hide', b.dataset.tab !== 'clients');
+  b.dataset.tab === 'staff' ? loadStaff() : loadClients();
+}));
+function openAdmin() { show('admin'); document.querySelector('.tabs button[data-tab="staff"]').click(); }
+
+async function loadStaff() {
+  $('e-st').textContent = ''; $('st-rows').innerHTML = '<tr><td colspan="4" class="muted">Loading…</td></tr>';
+  try {
+    const rows = await api.staffList();
+    $('st-rows').innerHTML = rows.map(s => `<tr><td>${esc(s.full_name)}</td><td>${esc(s.email)}</td>
+      <td><select data-role="${esc(s.user_id)}" aria-label="Access level for ${esc(s.full_name)}">${ROLES.map(([v, t]) => `<option value="${v}" ${s.role === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><label class="check"><input type="checkbox" data-act="${esc(s.user_id)}" ${s.active !== false ? 'checked' : ''}> Can sign in</label></td>
+      <td><button data-link="${esc(s.email)}">New sign-in link</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No staff yet.</td></tr>';
+    $('st-rows').querySelectorAll('[data-link]').forEach(el => el.addEventListener('click', () => newLink('staff', el.dataset.link)));
+    $('st-rows').querySelectorAll('[data-role]').forEach(el => el.addEventListener('change', () => staffChange(el.dataset.role, {role: el.value})));
+    $('st-rows').querySelectorAll('[data-act]').forEach(el => el.addEventListener('change', () => staffChange(el.dataset.act, {active: el.checked})));
+  } catch (e) { $('st-rows').innerHTML = ''; $('e-st').textContent = errText(e); }
+}
+async function staffChange(id, patch) {
+  let msg = '';
+  try { await api.staffUpdate(id, patch); } catch (e) { msg = errText(e); }
+  await loadStaff();   // always redraw from the saved data, so a refused change snaps back
+  $('e-st').textContent = msg;
+}
+async function newLink(kind, email) {
+  try { const res = await api.invite({kind, email, resend: true}); showLink(email, res.link); }
+  catch (e) { alertBox(errText(e)); }
+}
+function showLink(who, link) {
+  dialog('Sign-in link for ' + who, `<p class="small">Send this to ${esc(who)} by text or email. It works <b>once</b> and only for <b>one hour</b>. It lets them choose a password; they still need their authenticator app.</p>
+    <label for="lk">Link</label><textarea id="lk" rows="4" readonly style="word-break:break-all">${esc(link)}</textarea>
+    <p class="small muted">Never post it anywhere public. If it expires, make a new one.</p>`, async () => {
+    $('lk').select(); try { await navigator.clipboard.writeText(link); } catch (_) { document.execCommand('copy'); }
+    $('dlg-ok').textContent = 'Copied';
+  }, 'Copy link');
+}
+$('f-inv').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-inv').textContent = ''; $('o-inv').textContent = '';
+  try {
+    const who = $('iv-e').value.trim();
+    const res = await api.invite({kind: 'staff', full_name: $('iv-n').value.trim(), email: who.toLowerCase(), role: $('iv-r').value});
+    $('iv-n').value = $('iv-e').value = ''; loadStaff(); showLink(who, res.link);
+  } catch (x) { $('e-inv').textContent = errText(x); }
+});
+
+async function loadClients() {
+  $('cl-rows').innerHTML = '<li class="muted">Loading…</li>';
+  try {
+    clientList = await api.clients();
+    $('cl-rows').innerHTML = clientList.map(c => `<li><span><b>${esc(c.name)}</b><br><span class="muted small">${esc(c.legal_name || '')} · ${esc(c.country)}</span></span>
+      <span style="display:flex;gap:6px;align-items:center"><span class="pill ${c.status === 'active' ? 'ok' : 'warn'}">${esc(c.status)}</span><button data-cl="${esc(c.id)}">Open</button></span></li>`).join('') || '<li class="muted">No clients yet.</li>';
+    $('cl-rows').querySelectorAll('[data-cl]').forEach(b => b.addEventListener('click', () => openClient(b.dataset.cl)));
+    if (clientId && clientList.some(c => c.id === clientId)) openClient(clientId);
+  } catch (e) { $('cl-rows').innerHTML = `<li>${esc(errText(e))}</li>`; }
+}
+$('cl-new').addEventListener('click', () => clientDialog({country: 'NZ', status: 'active', consumer_credit: true}));
+
+function clientDialog(c) {
+  dialog(c.id ? 'Edit ' + c.name : 'Add a client', `
+    <label for="c-n">Short name</label><input id="c-n" value="${esc(c.name || '')}" required>
+    <label for="c-l">Legal name (as on their company record)</label><input id="c-l" value="${esc(c.legal_name || '')}" required>
+    <div class="two"><div><label for="c-c">Country</label><select id="c-c" ${c.id ? 'disabled' : ''}><option value="NZ" ${c.country === 'NZ' ? 'selected' : ''}>New Zealand</option><option value="AU" ${c.country === 'AU' ? 'selected' : ''}>Australia</option></select></div>
+      <div><label for="c-s">Status</label><select id="c-s">${['active', 'suspended', 'ended'].map(v => `<option ${c.status === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+    <div class="two"><div><label for="c-nz">NZBN</label><input id="c-nz" inputmode="numeric" value="${esc(c.nzbn || '')}"></div><div><label for="c-abn">ABN (Australia only)</label><input id="c-abn" inputmode="numeric" value="${esc(c.abn || '')}"></div></div>
+    <label for="c-ag">Collection agreement signed on</label><input id="c-ag" type="date" value="${esc(c.agreement_signed_on || '')}">
+    <label for="c-acc">Their contract clause that lets the whole balance fall due</label><input id="c-acc" placeholder="e.g. clause 11(c)" value="${esc(c.acceleration_clause || '')}">
+    <label for="c-cc">Their contract clause that makes the customer pay collection costs</label><input id="c-cc" placeholder="e.g. clause 12(b)" value="${esc(c.costs_clause || '')}">
+    <label class="check"><input type="checkbox" id="c-cr" ${c.consumer_credit !== false ? 'checked' : ''}> Their customers are on consumer credit (payment plans)</label>
+    <label class="check"><input type="checkbox" id="c-lp" ${c.listing_preapproved ? 'checked' : ''}> They have agreed in writing that we may list defaults without asking each time</label>
+    <p class="small muted">The clause boxes are printed in the letters. Leave a clause blank if their contract does not have it: the letters that rely on it then cannot be sent.</p>`, async () => {
+    const abn = $('c-abn').value.replace(/\s/g, ''), nzbn = $('c-nz').value.replace(/\s/g, '');
+    const country = c.id ? c.country : $('c-c').value;
+    if (country === 'NZ' && abn) throw new Error('An ABN is only for Australian clients');
+    if (country === 'AU' && !/^\d{11}$/.test(abn)) throw new Error('An Australian client needs its 11-digit ABN');
+    if (nzbn && !/^\d{13}$/.test(nzbn)) throw new Error('An NZBN is 13 digits');
+    const row = {name: $('c-n').value.trim(), legal_name: $('c-l').value.trim(), status: $('c-s').value, nzbn: nzbn || null, abn: abn || null,
+      agreement_signed_on: $('c-ag').value || null, acceleration_clause: $('c-acc').value.trim() || null, costs_clause: $('c-cc').value.trim() || null,
+      consumer_credit: $('c-cr').checked, listing_preapproved: $('c-lp').checked};
+    if (c.id) row.id = c.id; else row.country = country;
+    const saved = await api.clientSave(row); $('dlg').classList.add('hide'); clientId = saved.id || c.id; loadClients();
+  });
+}
+
+async function openClient(id) {
+  clientId = id; const c = clientList.find(x => x.id === id);
+  $('cl-detail').innerHTML = `<h3>${esc(c.name)}</h3><ul class="list small">
+    <li><span>Legal name</span><span>${esc(c.legal_name || '–')}</span></li>
+    <li><span>${c.country === 'AU' ? 'ABN' : 'NZBN'}</span><span>${esc((c.country === 'AU' ? c.abn : c.nzbn) || '–')}</span></li>
+    <li><span>Agreement signed</span><span>${c.agreement_signed_on ? esc(day(c.agreement_signed_on)) : '<span class="pill warn">Not yet</span>'}</span></li>
+    <li><span>Whole-balance clause</span><span>${esc(c.acceleration_clause || '–')}</span></li>
+    <li><span>Collection-costs clause</span><span>${esc(c.costs_clause || '–')}</span></li>
+    <li><span>Default listing pre-approved</span><span>${c.listing_preapproved ? 'Yes' : 'No'}</span></li></ul>
+    <p><button id="cl-edit">Edit details</button></p>`;
+  $('cl-edit').addEventListener('click', () => clientDialog(c));
+  $('cl-more').innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  let x; try { x = await api.clientExtras(id); } catch (e) { $('cl-more').innerHTML = `<div class="card"><p>${esc(errText(e))}</p></div>`; return; }
+  const cu = c.country === 'AU' ? 'AUD' : 'NZD';
+  $('cl-more').innerHTML = `
+    <div class="card"><h3>Fee schedules</h3>
+      <ul class="list small">${x.fees.map((f, i) => `<li><span><b>${esc(f.label)}</b>${i === 0 ? ' <span class="pill ok">newest</span>' : ''}<br>
+        From ${esc(day(f.effective_from))} · ${f.commission_bands.slice().sort((a, b) => a.min_cents - b.min_cents).map(b => `${b.rate_pct}% ${b.max_cents == null ? (b.min_cents ? 'above ' + money(b.min_cents) : 'on everything') : 'up to ' + money(b.max_cents)}`).join(', ')}
+        ${f.retainer_cents ? ` · retainer ${money(f.retainer_cents, cu)} ${PERIOD[f.retainer_period]}` : ''}${f.recover_commission_from_debtor ? ' · costs passed to the debtor' : ''}
+        ${(f.action_fees || []).length ? '<br>' + f.action_fees.map(a => `${esc((ACTIONS.find(z => z[0] === a.action_code) || [0, a.action_code])[1])} ${money(a.fee_cents)}`).join(' · ') : ''}</span></li>`).join('') || '<li class="muted">None yet. Debts cannot be accepted until there is one.</li>'}</ul>
+      <p><button id="fs-new" class="go">New fee schedule</button></p>
+      <p class="small muted">A saved schedule is never changed. To change fees, save a new schedule that starts today or later; debts already referred keep the one they started with.</p></div>
+    <div class="card"><h3>Their contract terms</h3>
+      <ul class="list small">${x.terms.map(t => `<li><span><b>${esc(t.label)}</b><br>${t.allows_recovery_costs ? 'Customer pays collection costs' : 'No collection costs clause'}${t.recovery_costs_wording ? '<br><span class="muted">' + esc(t.recovery_costs_wording) + '</span>' : ''}</span></li>`).join('') || '<li class="muted">None yet.</li>'}</ul>
+      <p><button id="tv-new">Add a terms version</button></p></div>
+    <div class="card"><h3>Their portal users</h3>
+      <ul class="list small">${x.users.map(u => `<li><span><b>${esc(u.full_name)}</b><br>${esc(u.email)}${u.can_instruct ? ' · can send debts' : ' · view only'}</span>
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><label class="check"><input type="checkbox" data-cu="${esc(u.user_id)}" ${u.active !== false ? 'checked' : ''}> Can sign in</label><button data-culink="${esc(u.email)}">New sign-in link</button></span></li>`).join('') || '<li class="muted">None yet.</li>'}</ul>
+      <p><button id="cu-new">Invite a portal user</button></p><div class="err" id="e-cu"></div></div>`;
+  $('fs-new').addEventListener('click', () => feeDialog(c));
+  $('tv-new').addEventListener('click', () => termsDialog(c));
+  $('cu-new').addEventListener('click', () => portalUserDialog(c));
+  $('cl-more').querySelectorAll('[data-culink]').forEach(el => el.addEventListener('click', () => newLink('client', el.dataset.culink)));
+  $('cl-more').querySelectorAll('[data-cu]').forEach(el => el.addEventListener('change', async () => {
+    try { await api.clientUserUpdate(el.dataset.cu, {active: el.checked}); } catch (e) { $('e-cu').textContent = errText(e); el.checked = !el.checked; }
+  }));
+}
+
+function termsDialog(c) {
+  dialog('Terms version for ' + c.name, `
+    <label for="t-l">Version name</label><input id="t-l" placeholder="e.g. v1.6" required>
+    <label class="check"><input type="checkbox" id="t-r"> These terms make the customer pay collection costs</label>
+    <label for="t-w">The exact wording of that clause</label><textarea id="t-w" rows="4" placeholder="Copy it word for word from their terms"></textarea>
+    <p class="small muted">Debts are checked against the terms the customer signed. Costs can only be added to a debt whose terms allow it.</p>`, async () => {
+    const r = $('t-r').checked, w = $('t-w').value.trim();
+    if (r && !w) throw new Error('Copy the clause wording in, so every debt shows what the customer agreed to');
+    await api.termsAdd({client_id: c.id, label: $('t-l').value.trim(), allows_recovery_costs: r, recovery_costs_wording: w || null});
+    $('dlg').classList.add('hide'); openClient(c.id);
+  });
+}
+
+function portalUserDialog(c) {
+  dialog('Invite a portal user for ' + c.name, `
+    <label for="pu-n">Full name</label><input id="pu-n" required>
+    <label for="pu-e">Email</label><input id="pu-e" type="email" required>
+    <label class="check"><input type="checkbox" id="pu-i" checked> Can send us new debts (otherwise view only)</label>
+    <p class="small muted">They only ever see ${esc(c.name)}'s own debts, payments and remittances.</p>`, async () => {
+    const who = $('pu-e').value.trim();
+    const res = await api.invite({kind: 'client', client_id: c.id, full_name: $('pu-n').value.trim(), email: who.toLowerCase(), can_instruct: $('pu-i').checked});
+    openClient(c.id); showLink(who, res.link);
+  }, 'Create account');
+}
+
+function feeDialog(c) {
+  const au = c.country === 'AU', cu = au ? 'AUD' : 'NZD';
+  dialog('New fee schedule for ' + c.name, `
+    <div class="two"><div><label for="f-l">Name</label><input id="f-l" required placeholder="e.g. Standard 2027"></div><div><label for="f-from">Starts on</label><input id="f-from" type="date" min="${today()}" value="${today()}" required></div></div>
+    <h4 style="margin:16px 0 4px">Commission on what we recover (${cu}, GST added on top)</h4>
+    <p class="small muted">Commission is set by the size of the debt. Leave the last "up to" blank: it covers everything bigger.</p>
+    <div id="f-bands"></div><p><button type="button" id="f-addband">Add a band</button></p>
+    <h4 style="margin:16px 0 4px">Retainer</h4>
+    <div class="two"><div><label for="f-ret">Amount ($, 0 for none)</label><input id="f-ret" inputmode="decimal" value="0"></div>
+      <div><label for="f-per">Charged</label><select id="f-per"><option value="week">Weekly</option><option value="fortnight">Fortnightly</option><option value="month">Monthly</option></select></div></div>
+    <h4 style="margin:16px 0 4px">Fees for particular jobs ($, blank for none)</h4>
+    <div class="two">${ACTIONS.map(([k, t]) => `<div><label for="fa-${k}">${t}</label><input id="fa-${k}" inputmode="decimal"></div>`).join('')}</div>
+    <label class="check"><input type="checkbox" id="f-rec" ${au ? 'disabled' : ''}> Pass our commission to the debtor as collection costs</label>
+    <p class="small muted">${au ? 'Not allowed for Australian debts: Queensland law (Debt Collectors (Field Agents and Collection Agents) Act 2014 s27) stops collection costs being passed on.' : 'Only for debts whose signed terms make the customer pay collection costs. The amount passed on excludes GST, because the client claims that GST back.'}</p>`, async () => {
+    const rows = [...$('f-bands').querySelectorAll('.bandrow')];
+    const bands = rows.map((r, i) => {
+      const up = r.querySelector('[data-up]').value.trim(), rate = +r.querySelector('[data-rate]').value;
+      if (!(rate > 0 && rate <= 50)) throw new Error(`Band ${i + 1}: commission must be more than 0% and no more than 50%`);
+      if (i < rows.length - 1 && !up) throw new Error(`Band ${i + 1}: give an "up to" amount (only the last band is open-ended)`);
+      return {up_to: i === rows.length - 1 ? null : cents(up), rate};
+    });
+    const af = {}; for (const [k] of ACTIONS) { const v = cents($('fa-' + k).value); if (v > 0) af[k] = v; }
+    await api.feeSave({p_client: c.id, p_label: $('f-l').value.trim(), p_effective_from: $('f-from').value, p_bands: bands,
+      p_retainer_cents: cents($('f-ret').value), p_retainer_period: $('f-per').value, p_recover_from_debtor: !au && $('f-rec').checked, p_action_fees: af});
+    $('dlg').classList.add('hide'); openClient(c.id);
+  }, 'Save schedule');
+  const addBand = (up = '', rate = '') => {
+    const d = document.createElement('div'); d.className = 'bandrow';
+    d.innerHTML = `<div><label>Debts up to ($)</label><input data-up inputmode="decimal" value="${esc(up)}" placeholder="blank = no limit"></div><div><label>Commission %</label><input data-rate inputmode="decimal" value="${esc(rate)}"></div><button type="button" aria-label="Remove band">Remove</button>`;
+    d.querySelector('button').addEventListener('click', () => { if ($('f-bands').children.length > 1) d.remove(); });
+    // a new band goes above the last one, because only the last band is open-ended
+    const last = $('f-bands').lastElementChild; last ? $('f-bands').insertBefore(d, last) : $('f-bands').appendChild(d);
+    d.querySelector('input').focus();
+  };
+  addBand('', '20');
+  $('f-addband').addEventListener('click', () => addBand('', ''));
+}
+
+/* ---------- dialogs ---------- */
+let onSave = null;
+function dialog(title, html, save, okText = 'Save') {
+  $('dlg-h').textContent = title; $('dlg-body').innerHTML = html; $('e-dlg').textContent = '';
+  $('dlg-ok').classList.toggle('hide', !save); $('dlg-ok').textContent = okText; $('dlg-x').textContent = save ? 'Cancel' : 'Close';
+  onSave = save; $('dlg').classList.remove('hide'); ($('dlg-body').querySelector('input,select,textarea') || $('dlg-x')).focus();
+}
+function alertBox(msg) { dialog('Not saved', `<p>${esc(msg)}</p>`, null); }
+$('dlg-x').addEventListener('click', () => $('dlg').classList.add('hide'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('dlg').classList.add('hide'); });
+$('f-dlg').addEventListener('submit', async e => {
+  e.preventDefault(); if (!onSave) return;
+  try { await onSave(); } catch (x) { $('e-dlg').textContent = errText(x); }
+});
+
+const PROVIDERS = [['centrix', 'Centrix'], ['equifax', 'Equifax'], ['illion', 'illion'], ['experian', 'Experian'], ['public_record', 'Public record'], ['client', 'The client'], ['other', 'Other']];
+function traceDialog(r) {
+  dialog('Trace result: ' + r.debtor, `
+    <label for="tr-p">Where did you search?</label><select id="tr-p">${PROVIDERS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+    <div class="two"><div><label for="tr-ref">Their reference</label><input id="tr-ref"></div><div><label for="tr-cost">What it cost us ($)</label><input id="tr-cost" inputmode="decimal" value="0"></div></div>
+    <label for="tr-addr">New address found</label><input id="tr-addr" placeholder="Leave blank if none">
+    <label for="tr-ph">New phone found</label><input id="tr-ph" placeholder="Leave blank if none">
+    <label for="tr-em">New email found</label><input id="tr-em" placeholder="Leave blank if none">
+    <label for="tr-n">Notes</label><textarea id="tr-n" rows="2"></textarea>
+    <p class="small muted">Details we already hold, including ones already proved wrong, are not added again. The client is charged the address-found fee only when a genuinely new address is found.</p>`, async () => {
+    const found = [['address', 'tr-addr'], ['phone', 'tr-ph'], ['email', 'tr-em']].map(([k, id]) => ({kind: k, value: $(id).value.trim()})).filter(x => x.value);
+    const cost = Math.round((+$('tr-cost').value.replace(/[$,\s]/g, '') || 0) * 100);
+    const res = await api.traceResult({p_trace: r.trace_id, p_provider: $('tr-p').value, p_reference: $('tr-ref').value.trim() || null, p_cost_cents: cost, p_found: found, p_notes: $('tr-n').value.trim() || null});
+    $('dlg').classList.add('hide');
+    alertBoxOk(res.status === 'found' ? `${res.new_details} new detail(s) added.` + (res.fee_cents ? ` Address-found fee of ${money(res.fee_cents)} charged to the client.` : '') : 'Nothing new found. The trace is closed with no fee.');
+    openTraces();
+  });
+}
+function insolvencyDialog(r) {
+  dialog('Insolvency search: ' + r.debtor, `
+    <label for="in-s">Register searched</label><select id="in-s"><option value="nz_insolvency_register">NZ Insolvency Register</option><option value="afsa_npii">Australian Bankruptcy Register (AFSA)</option><option value="centrix">Centrix</option><option value="equifax">Equifax</option><option value="other">Other</option></select>
+    <label for="in-ref">Search reference or date shown</label><input id="in-ref">
+    <label for="in-r">Result</label><select id="in-r"><option value="clear">Not bankrupt or insolvent, and not deceased</option><option value="insolvent">Bankrupt or in an insolvency procedure</option><option value="deceased">Deceased</option></select>
+    <p class="small muted">If the person is bankrupt or has died, all contact stops and the client must be told.</p>`, async () => {
+    const v = $('in-r').value, file = await api.file(r.debt_id);
+    await api.insolvency({p_person: file.debt.person_id, p_insolvent: v === 'insolvent', p_deceased: v === 'deceased', p_source: $('in-s').value, p_reference: $('in-ref').value.trim() || null});
+    $('dlg').classList.add('hide'); openTraces();
+  });
+}
+function alertBoxOk(msg) { dialog('Saved', `<p>${esc(msg)}</p>`, null); }
+
+start();
+}
+</script>
+</body>
+</html>
